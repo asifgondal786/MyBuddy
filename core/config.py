@@ -1,0 +1,95 @@
+"""Config loader: DEFAULTS + config.json (agar maujood ho)."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+
+DEFAULTS: dict[str, Any] = {
+    "app_name": "Jarvis",
+    # Sirf in folders ke andar write / command chalane ki ijazat hai.
+    # Relative paths ROOT (jarvis folder) ke hisab se hote hain.
+    "allowed_paths": ["workspace"],
+    "confirm_medium": False,      # True karo to medium risk par bhi poochega
+    "command_timeout": 60,        # seconds
+    "max_output_chars": 20000,
+    "log_level": "INFO",
+    "log_dir": "logs",
+    "data_dir": "memory",
+    "backup_dir": "backups",
+}
+
+
+class Config:
+    def __init__(self) -> None:
+        self._d: dict[str, Any] = dict(DEFAULTS)
+        self.load()
+
+    def load(self, path: str | Path | None = None) -> None:
+        p = Path(path) if path else ROOT / "config.json"
+        if p.exists():
+            self._d.update(json.loads(p.read_text(encoding="utf-8")))
+
+    def get(self, key: str, default: Any = None) -> Any:
+        return self._d.get(key, default)
+
+    def set(self, key: str, value: Any) -> None:
+        self._d[key] = value
+
+    # ---------- paths ----------
+    def _dir(self, key: str) -> Path:
+        p = Path(self._d[key])
+        if not p.is_absolute():
+            p = ROOT / p
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+
+    @property
+    def log_dir(self) -> Path:
+        return self._dir("log_dir")
+
+    @property
+    def data_dir(self) -> Path:
+        return self._dir("data_dir")
+
+    @property
+    def backup_dir(self) -> Path:
+        return self._dir("backup_dir")
+
+    @property
+    def allowed_roots(self) -> list[Path]:
+        roots = []
+        for p in self._d.get("allowed_paths", []):
+            pp = Path(os.path.expandvars(str(p))).expanduser()
+            if not pp.is_absolute():
+                pp = ROOT / pp
+            roots.append(pp.resolve())
+        return roots
+
+    @property
+    def workdir(self) -> Path:
+        """Default folder: relative paths yahin se resolve hote hain."""
+        roots = self.allowed_roots
+        base = roots[0] if roots else ROOT
+        base.mkdir(parents=True, exist_ok=True)
+        return base
+
+    def user_path(self, p: str | Path) -> Path:
+        pp = Path(os.path.expandvars(str(p))).expanduser()
+        if not pp.is_absolute():
+            pp = self.workdir / pp
+        return pp.resolve()
+
+    def is_within_allowed(self, p: str | Path) -> bool:
+        target = os.path.normcase(str(Path(p).resolve()))
+        for r in self.allowed_roots:
+            root = os.path.normcase(str(r)).rstrip(os.sep)
+            if target == root or target.startswith(root + os.sep):
+                return True
+        return False
+
+
+cfg = Config()

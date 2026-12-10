@@ -1,0 +1,5 @@
+{
+  "allowed_paths": ["workspace"],
+  "confirm_medium": false,
+  "command_timeout": 60
+}

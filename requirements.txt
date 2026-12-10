@@ -1,0 +1,5 @@
+# Core ke liye KOI package zaroori nahi (sirf Python 3.10+).
+# Optional (behtar features):
+psutil>=5.9        # system_info, behtar process kill/status
+pillow>=10.0       # screenshot
+pyperclip>=1.8     # clipboard (warna OS commands use hoti hain)
