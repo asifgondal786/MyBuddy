@@ -5,10 +5,10 @@ import json
 
 from brain import make_brain
 from core import registry
-from core.executor import execute
 from core.logger import setup_logging
 from core.memory import safe_memory
 from core.models import Result, Risk
+from core.planner import run_plan
 
 HELP = """Commands:
   tools                 saare tools ki list
@@ -38,6 +38,10 @@ Aam bol chaal (RuleBrain):
   server logs web
   git status
   haal batao
+Ek jumle mein kai kaam (Phase 6):
+  tajir chalao aur browser mein localhost:3000 kholo
+  git status aur git diff
+  projects dikhao phir history
 """
 
 
@@ -76,12 +80,12 @@ def run_once(text: str, dry_run: bool = False, confirm=ask_confirm, source: str 
         if mem:
             mem.log_turn(text, source)
     try:
-        action = make_brain().decide(text)
+        actions = make_brain().plan(text)
     except ValueError as e:
         return Result.failure(f"Samajh nahi aya: {e}")
-    if action is None:
+    if not actions:
         return Result.failure("Samajh nahi aya. 'help' dekho ya seedha tool ka naam likho.")
-    return execute(action, confirm=confirm, dry_run=dry_run)
+    return run_plan(actions, confirm=confirm, dry_run=dry_run).as_result()
 
 
 def repl() -> None:

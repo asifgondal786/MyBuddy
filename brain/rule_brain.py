@@ -26,6 +26,10 @@ POLITE = re.compile(r"^(?:please|plz|kindly|zara|abhi|jaldi|acha|ok|okay)\s+", r
 URL_RE = re.compile(r"^[\w.-]+\.(?:com|net|org|io|dev|app|ai|pk|co|me)(?:/|$)", re.I)
 PATH_RE = re.compile(r"^(?:[a-zA-Z]:[\\/]|\.{1,2}[\\/]|~[\\/]?)")
 FOLDER_WORD = re.compile(r"^(?:folder|directory|dir)\s+|\s+(?:folder|directory|dir)$", re.I)
+BROWSER_PREFIX = re.compile(r"^(?:browser|chrome|edge|firefox)\s+(?:mein|me|par|in)\s+", re.I)
+LOCAL_URL = re.compile(r"^localhost(?::\d+)?(?:/|$)", re.I)
+# Ek jumle mein kai kaam: "tajir chalao aur browser mein kholo"
+SPLIT = re.compile(r"\s*(?:,\s*|;\s*|\s+aur\s+|\s+phir\s+|\s+uske baad\s+|\s+uske bad\s+|\s+then\s+|\s+and\s+)\s*", re.I)
 
 
 def _q(s: str) -> str:
@@ -59,7 +63,7 @@ def _clean(text: str) -> str:
 
 
 def _looks_url(t: str) -> bool:
-    return "://" in t or bool(URL_RE.match(t))
+    return "://" in t or bool(URL_RE.match(t)) or bool(LOCAL_URL.match(t))
 
 
 def _looks_path(t: str) -> bool:
@@ -86,6 +90,7 @@ def _project(name: str):
 def _open(target: str) -> Action | None:
     """'X kholo' -> URL / project / folder / file / app, jo bhi theek baithe."""
     t = FOLDER_WORD.sub("", _q(target)).strip()
+    t = BROWSER_PREFIX.sub("", t).strip()
     if not t:
         return None
     if _looks_url(t):
@@ -166,6 +171,8 @@ RULES: list[tuple[str, object]] = [
     (r"(?:band karo|stop|rok) (?P<name>.+)", lambda m, t: _stop(m.group("name"))),
 
     # ---- open (verb last / verb first) ----
+    (r"(?:browser mein|browser me|browser) (?:kholo|open) (?P<target>.+)",
+     lambda m, t: Action("open_url", {"url": _q(m.group("target"))})),
     (r"(?:file|folder|dir|directory) (?:kholo|khol do|open) (?P<target>.+)",
      lambda m, t: _open(m.group("target"))),
     (r"(?P<target>.+?) (?:kholo|khol do|open karo|open kar|open)",
@@ -254,3 +261,26 @@ class RuleBrain(Brain):
         if close:
             return self._direct.decide(close[0] + text[len(first):])
         return None
+
+    def plan(self, user_text: str, context: dict | None = None) -> list[Action]:
+        """Phase 6: 'X karo aur Y karo' -> do actions.
+
+        Koi hissa samajh na aye to poora jumla ek hi action ki tarah dekha jata hai
+        (jaise `run_command echo a and b` tootna nahi chahiye).
+        """
+        text = _clean(user_text)
+        if not text:
+            return []
+        parts = [p.strip() for p in SPLIT.split(text) if p.strip()]
+        if len(parts) <= 1:
+            action = self.decide(text, context)
+            return [action] if action else []
+
+        actions: list[Action] = []
+        for part in parts:
+            action = self.decide(part, context)
+            if action is None:
+                whole = self.decide(text, context)
+                return [whole] if whole else []
+            actions.append(action)
+        return actions

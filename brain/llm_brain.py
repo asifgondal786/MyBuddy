@@ -33,6 +33,8 @@ Sirf ek JSON object wapas karo, koi text nahi, koi code fence nahi.
 
 Agar koi tool theek baithe:
 {"tool": "<tool_name>", "args": {<args>}}
+Agar ek se zyada kaam hain (tarteeb se chalne chahiyen):
+{"plan": [{"tool": "<tool_name>", "args": {}}, {"tool": "<tool_name>", "args": {}}]}
 Agar sirf baat karni hai ya samajh nahi aya:
 {"say": "<chhota jawab, Roman Urdu mein>"}
 
@@ -156,7 +158,8 @@ class LLMBrain(Brain):
         return facts, recent
 
     # ---------- parse ----------
-    def parse(self, raw: str, user_text: str = "") -> Action | None:
+    @staticmethod
+    def _json_obj(raw: str) -> dict | None:
         if not raw or not raw.strip():
             return None
         text = _CODE_FENCE.sub("", raw.strip())
@@ -167,9 +170,9 @@ class LLMBrain(Brain):
             obj = json.loads(text[start:end + 1])
         except ValueError:
             return None
-        if not isinstance(obj, dict):
-            return None
+        return obj if isinstance(obj, dict) else None
 
+    def _action_from(self, obj: dict, user_text: str) -> Action | None:
         if isinstance(obj.get("say"), str) and obj["say"].strip():
             return Action("say", {"text": obj["say"].strip()})
 
@@ -182,8 +185,31 @@ class LLMBrain(Brain):
         args = obj.get("args")
         if not isinstance(args, dict):
             args = {}
-        args = self._drop_invented_paths(tool, args, user_text)
-        return Action(tool.name, args)
+        return Action(tool.name, self._drop_invented_paths(tool, args, user_text))
+
+    def parse(self, raw: str, user_text: str = "") -> Action | None:
+        """Ek action (purana API). Plan ho to pehla step."""
+        actions = self.parse_plan(raw, user_text)
+        return actions[0] if actions else None
+
+    def parse_plan(self, raw: str, user_text: str = "") -> list[Action]:
+        obj = self._json_obj(raw)
+        if obj is None:
+            return []
+
+        if isinstance(obj.get("plan"), list):
+            actions: list[Action] = []
+            for item in obj["plan"]:
+                if not isinstance(item, dict):
+                    return []
+                action = self._action_from(item, user_text)
+                if action is None:
+                    return []  # ek step kharab -> poora plan chhoro
+                actions.append(action)
+            return actions
+
+        action = self._action_from(obj, user_text)
+        return [action] if action else []
 
     @staticmethod
     def _drop_invented_paths(tool, args: dict, user_text: str) -> dict:
@@ -206,25 +232,29 @@ class LLMBrain(Brain):
         return out
 
     # ---------- entry ----------
-    def decide(self, user_text: str, context: dict | None = None) -> Action | None:
+    def plan(self, user_text: str, context: dict | None = None) -> list[Action]:
         text = (user_text or "").strip()
         if not text:
-            return None
+            return []
         if time.time() < self._down_until:
-            return None
+            return []
         try:
             raw = self.transport.chat(self.build_messages(text, context))
         except (urllib.error.URLError, OSError, ValueError, TimeoutError) as e:
             self.last_error = f"{type(e).__name__}: {e}"
             self._down_until = time.time() + self.DOWN_COOLDOWN
             log.warning("LLM se baat nahi hui: %s", self.last_error)
-            return None
+            return []
         self.last_error = ""
         self._down_until = 0.0
-        action = self.parse(raw, text)
-        if action is None:
+        actions = self.parse_plan(raw, text)
+        if not actions:
             log.info("LLM ka jawab samajh nahi aya: %r", raw[:200])
-        return action
+        return actions
+
+    def decide(self, user_text: str, context: dict | None = None) -> Action | None:
+        actions = self.plan(user_text, context)
+        return actions[0] if actions else None
 
 
 class HybridBrain(Brain):
@@ -236,8 +266,12 @@ class HybridBrain(Brain):
         self.rule = rule or RuleBrain()
         self.llm = llm or LLMBrain()
 
+    def plan(self, user_text: str, context: dict | None = None) -> list[Action]:
+        actions = self.rule.plan(user_text, context)
+        if actions:
+            return actions
+        return self.llm.plan(user_text, context)
+
     def decide(self, user_text: str, context: dict | None = None) -> Action | None:
-        action = self.rule.decide(user_text, context)
-        if action:
-            return action
-        return self.llm.decide(user_text, context)
+        actions = self.plan(user_text, context)
+        return actions[0] if actions else None

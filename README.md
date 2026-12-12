@@ -1,7 +1,7 @@
-# JARVIS: Phase 0-5 + 8
+# JARVIS: Phase 0-6 + 8
 
-Brain swappable hai, hands (tools) ready hain, yaaddasht hai, aur ab local LLM bhi.
-Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
+Brain swappable hai, hands (tools) ready hain, yaaddasht hai, local LLM hai, aur ek
+jumle mein kai kaam bhi chal jate hain. Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
 
 ## Chalane ka tareeqa (Windows, local PC)
 Buddy cloud pe nahi chalta. Vercel ya Supabase ki zaroorat nahi.
@@ -20,7 +20,29 @@ Pehli dafa window password mangti hai. Unlock ke baad mic On hota hai.
 Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai, maslan `buddy echo salam`.
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (97 tests)
+Tests: `python -m unittest discover -s tests -t .`  (121 tests)
+
+## Ek jumle mein kai kaam (Phase 6)
+Brain `plan()` deta hai — tarteeb se chalne wale actions. Jumla `aur` / `phir` /
+`uske baad` / `then` / `,` / `;` par tootta hai.
+```
+jarvis> projects dikhao aur history limit=5
+jarvis> demo chalao aur browser mein localhost:3000 kholo
+jarvis> git status phir git diff
+```
+```
+[1/2] project_start
+  'demo' start ho gaya, PID 14872. Logs: ...\demo.log
+[2/2] open_url
+  Browser mein khola: localhost:3000
+```
+Qawaid:
+- Har step executor se guzarta hai — safety, confirm, audit, memory sab wahi.
+- **Pehla fail hua step wahin rok deta hai**; baqi steps nahi chalte
+  (`core/planner.py` ka `stop_on_error=False` se sab chala sakte ho).
+- Koi hissa samajh na aye to poora jumla ek hi action samjha jata hai — is liye
+  `run_command echo a and b` tootta nahi.
+- `--dry-run` poora plan dikhata hai, chalata kuch nahi.
 
 ## Local LLM (Phase 8)
 `brain: "hybrid"` — pehle rules (tez, pakka), aur jab rules na pahunchein to local Ollama.
@@ -147,7 +169,7 @@ RuleBrain mein naya pattern: `brain/rule_brain.py` ke `RULES` list mein `(regex,
 
 ## Structure
 ```
-core/    models, config, logger, registry, executor, projects (2), memory (5)
+core/    models, config, logger, registry, executor, projects (2), memory (5), planner (6)
 brain/   base.py, direct_brain.py, rule_brain.py, llm_brain.py, buddy_gate.py
 tools/   shell, files, process, git, system, projects, memory, chat, dummy
 safety/  policy.py
@@ -168,5 +190,5 @@ projects/ projects.json   memory/ (state + buddy.db)   voice/   ui/   plugins/  
 | `confirm_medium` | medium risk par bhi poocho |
 
 ## Agla kaam
-Phase 4 (voice: behtar wake word / local STT), Phase 6 (task runner: ek jumle mein
-kai kaam, jaise "tajir chalao aur browser mein kholo").
+Phase 4/7 (voice: behtar wake word, local STT), Phase 9 (routines: "har roz 9 baje
+projects health check" jaisa schedule, memory ke saath).
