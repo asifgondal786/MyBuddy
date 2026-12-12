@@ -16,7 +16,12 @@ DEFAULTS: dict[str, Any] = {
     "confirm_medium": False,      # True karo to medium risk par bhi poochega
     "command_timeout": 60,        # seconds
     "process_start_grace": 2.0,   # process_start itna waqt dekhta hai ke bacha zinda hai ya nahi
-    "brain": "rule",              # rule | direct
+    "brain": "rule",              # direct | rule | llm | hybrid
+    "llm": {                      # Phase 8: local Ollama
+        "host": "http://127.0.0.1:11434",
+        "model": "llama3.2",
+        "timeout": 60,
+    },
     "max_output_chars": 20000,
     "log_level": "INFO",
     "log_dir": "logs",

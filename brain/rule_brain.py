@@ -204,7 +204,7 @@ RULES: list[tuple[str, object]] = [
     (r"(?:bhool jao|bhul jao|bhool ja|forget|yaad se hatao) (?P<key>\S+)",
      lambda m, t: Action("forget", {"key": m.group("key")})),
     (r"(?:history|kya kiya tha|recent|pichhla kaam|ab tak kya kiya)", _opt("history")),
-    (r"(?:memory stats|memory|yaaddasht|kitna yaad hai)", _opt("memory_stats")),
+    (r"(?:memory stats|memory|yaaddasht|kitna yaad hai)(?: [\w\s]*)?", _opt("memory_stats")),
 
     # ---- system ----
     (r"(?:system info|system|pc ka haal|haal batao|pc kaisa hai)", _opt("system_info")),

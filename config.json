@@ -5,5 +5,11 @@
   "confirm_medium": false,
   "command_timeout": 60,
   "process_start_grace": 2.0,
-  "brain": "rule"
+  "brain": "hybrid",
+  "llm": {
+    "host": "http://127.0.0.1:11434",
+    "model": "smollm3-3b-q4km",
+    "timeout": 120,
+    "num_ctx": 4096
+  }
 }

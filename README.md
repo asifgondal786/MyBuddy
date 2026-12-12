@@ -1,6 +1,7 @@
-# JARVIS: Phase 0-5
+# JARVIS: Phase 0-5 + 8
 
-Brain swappable hai, hands (tools) ready hain, aur ab yaaddasht bhi hai. Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
+Brain swappable hai, hands (tools) ready hain, yaaddasht hai, aur ab local LLM bhi.
+Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
 
 ## Chalane ka tareeqa (Windows, local PC)
 Buddy cloud pe nahi chalta. Vercel ya Supabase ki zaroorat nahi.
@@ -19,7 +20,28 @@ Pehli dafa window password mangti hai. Unlock ke baad mic On hota hai.
 Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai, maslan `buddy echo salam`.
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (78 tests)
+Tests: `python -m unittest discover -s tests -t .`  (97 tests)
+
+## Local LLM (Phase 8)
+`brain: "hybrid"` — pehle rules (tez, pakka), aur jab rules na pahunchein to local Ollama.
+Model ko tools ki list + yaaddasht di jati hai, wo sirf JSON wapas karta hai:
+`{"tool": "...", "args": {...}}` ya `{"say": "..."}`.
+```
+ollama serve                      # alag terminal
+ollama pull smollm3:3b            # jo model chahiye
+```
+```json
+"brain": "hybrid",
+"llm": { "host": "http://127.0.0.1:11434", "model": "smollm3-3b-q4km", "timeout": 120, "num_ctx": 4096 }
+```
+- `brain`: `direct` | `rule` | `llm` | `hybrid`
+- Ollama band ho, model na ho, ya JSON kharab ho — `decide()` `None` deta hai aur
+  Buddy pehle jaisa chalta rehta hai. Band port par 30s ka cooldown, taake har
+  command 2s zaya na kare.
+- Chhote models ka context chhota hota hai (smollm3 ka 1024) — is liye prompt mein
+  tools sirf naam + args ke saath jate hain, poore description nahi. `num_ctx` barha do.
+- Model jo path khud bana de (jaise `E:\home\user\Workspace`) wo hata diya jata hai:
+  agar path user ne likha nahi aur disk par mojood bhi nahi, arg drop ho jata hai.
 
 ## Yaaddasht (Phase 5)
 `memory/buddy.db` (SQLite, stdlib). Do cheezein: **facts** aur **history**.
@@ -113,20 +135,21 @@ class MyTool(Tool):
 ```
 
 ## Brain ko badalna
-`brain/base.py` mein `Brain.decide(text, context) -> Action`. Do brains maujood hain:
+`brain/base.py` mein `Brain.decide(text, context) -> Action`. Chaar brains:
 - `direct_brain.py` — `tool key=value` (Phase 0/1)
 - `rule_brain.py` — Roman Urdu + English intents, fuzzy tool naam (Phase 3)
+- `llm_brain.py` — Ollama se JSON action, plus `HybridBrain` (Phase 8)
+- `chat.py` tool — `say`, LLM ke jawab ke liye
 
-`config.json` ka `"brain": "rule"` ya `"direct"` chunta hai. Phase 8: `llm_brain.py` (Ollama/API).
-Executor, tools, safety wahi rahenge.
+`config.json` ka `"brain"` chunta hai. Executor, tools, safety wahi rahenge.
 
 RuleBrain mein naya pattern: `brain/rule_brain.py` ke `RULES` list mein `(regex, handler)` daalo.
 
 ## Structure
 ```
 core/    models, config, logger, registry, executor, projects (2), memory (5)
-brain/   base.py, direct_brain.py, rule_brain.py, buddy_gate.py
-tools/   shell, files, process, git, system, projects, memory, dummy
+brain/   base.py, direct_brain.py, rule_brain.py, llm_brain.py, buddy_gate.py
+tools/   shell, files, process, git, system, projects, memory, chat, dummy
 safety/  policy.py
 projects/ projects.json   memory/ (state + buddy.db)   voice/   ui/   plugins/   tests/
 ```
@@ -140,9 +163,10 @@ projects/ projects.json   memory/ (state + buddy.db)   voice/   ui/   plugins/  
 | `process_start_grace` | process_start kitni der dekhe ke bacha zinda hai (default 2.0s) |
 | `memory_enabled` | Phase 5 yaaddasht on/off |
 | `memory_db` | SQLite file (default `memory/buddy.db`) |
-| `brain` | `rule` ya `direct` |
+| `brain` | `direct` / `rule` / `llm` / `hybrid` |
+| `llm` | host, model, timeout, num_ctx (Phase 8) |
 | `confirm_medium` | medium risk par bhi poocho |
 
 ## Agla kaam
-Phase 4 (voice: behtar wake word / local STT), Phase 8 (`llm_brain.py`: Ollama ya API se
-asli samajh — memory ka context isi ko khilayenge).
+Phase 4 (voice: behtar wake word / local STT), Phase 6 (task runner: ek jumle mein
+kai kaam, jaise "tajir chalao aur browser mein kholo").
