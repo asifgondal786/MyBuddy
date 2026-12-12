@@ -22,6 +22,8 @@ DEFAULTS: dict[str, Any] = {
     "log_dir": "logs",
     "data_dir": "memory",
     "backup_dir": "backups",
+    "memory_enabled": True,       # Phase 5: facts + history (SQLite)
+    "memory_db": "memory/buddy.db",
 }
 
 

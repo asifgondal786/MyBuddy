@@ -1,6 +1,6 @@
-# JARVIS: Phase 0 + 1 + 2 + 3
+# JARVIS: Phase 0-5
 
-Brain swappable hai, hands (tools) ready hain. Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
+Brain swappable hai, hands (tools) ready hain, aur ab yaaddasht bhi hai. Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
 
 ## Chalane ka tareeqa (Windows, local PC)
 Buddy cloud pe nahi chalta. Vercel ya Supabase ki zaroorat nahi.
@@ -19,7 +19,23 @@ Pehli dafa window password mangti hai. Unlock ke baad mic On hota hai.
 Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai, maslan `buddy echo salam`.
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (59 tests)
+Tests: `python -m unittest discover -s tests -t .`  (78 tests)
+
+## Yaaddasht (Phase 5)
+`memory/buddy.db` (SQLite, stdlib). Do cheezein: **facts** aur **history**.
+Har action khud ba khud history mein jata hai — kaunsa tool, kab, ok/error, kitne ms.
+```
+jarvis> yaad rakho tajir-port = 3000
+jarvis> yaad rakho mera naam Ali hai
+jarvis> yaad hai tajir              # search
+jarvis> kya yaad hai                # sab
+jarvis> bhool jao tajir-port
+jarvis> history                     # pichhle kaam
+jarvis> history tajir               # filter
+jarvis> memory                      # facts/history count, DB path
+```
+Startup par Buddy khud batata hai ke pichhli dafa kya hua (`recap`).
+Seedha tool bhi: `remember key=x value=y`, `recall query=tajir`, `forget key=x`, `memory_stats`.
 
 ## Aam bol chaal (RuleBrain, Phase 3)
 Tool ka poora naam yaad rakhna zaroori nahi. Roman Urdu / English dono chalte hain:
@@ -69,12 +85,12 @@ jarvis> process_stop web
 jarvis> git_status path=E:\Tajir
 ```
 
-## Tools (Phase 1 + 2)
+## Tools (Phase 1 + 2 + 5)
 | Risk | Tools |
 |---|---|
-| safe | echo, read_file, list_dir, search_in_files, process_status, process_logs, git_status, git_diff, system_info, open_url, open_folder, clipboard_get, **project_list, project_scan, project_health, project_open** |
-| medium | run_command, write_file, edit_file, restore_backup, process_start, process_stop, git_commit, open_app, clipboard_set, screenshot, **project_add, project_start, project_stop** |
-| dangerous | delete_file, git_push, **project_remove** (aur run_command/process_start agar command mein push/install/rm/deploy wagera ho) |
+| safe | echo, read_file, list_dir, search_in_files, process_status, process_logs, git_status, git_diff, system_info, open_url, open_folder, clipboard_get, project_list, project_scan, project_health, project_open, **remember, recall, history, memory_stats** |
+| medium | run_command, write_file, edit_file, restore_backup, process_start, process_stop, git_commit, open_app, clipboard_set, screenshot, project_add, project_start, project_stop, **forget** |
+| dangerous | delete_file, git_push, project_remove (aur run_command/process_start agar command mein push/install/rm/deploy wagera ho) |
 
 ## Safety (shuru se built-in)
 - **Sandbox:** write/commands sirf `config.json` ke `allowed_paths` ke andar. **Apne project folders yahan add karo:**
@@ -108,11 +124,11 @@ RuleBrain mein naya pattern: `brain/rule_brain.py` ke `RULES` list mein `(regex,
 
 ## Structure
 ```
-core/    models, config, logger, registry, executor, projects (Phase 2)
+core/    models, config, logger, registry, executor, projects (2), memory (5)
 brain/   base.py, direct_brain.py, rule_brain.py, buddy_gate.py
-tools/   shell, files, process, git, system, projects, dummy
+tools/   shell, files, process, git, system, projects, memory, dummy
 safety/  policy.py
-projects/ projects.json   memory/ (state)   voice/   ui/   plugins/   tests/
+projects/ projects.json   memory/ (state + buddy.db)   voice/   ui/   plugins/   tests/
 ```
 
 ## Config (config.json)
@@ -120,11 +136,13 @@ projects/ projects.json   memory/ (state)   voice/   ui/   plugins/   tests/
 |---|---|
 | `allowed_paths` | in folders ke andar hi write/command |
 | `project_scan_roots` | `project_scan` inhe dhoondta hai |
+| `projects_file` | registry ki jagah (default `memory/projects.json`) |
 | `process_start_grace` | process_start kitni der dekhe ke bacha zinda hai (default 2.0s) |
+| `memory_enabled` | Phase 5 yaaddasht on/off |
+| `memory_db` | SQLite file (default `memory/buddy.db`) |
 | `brain` | `rule` ya `direct` |
-| `projects_file` | registry ki jagah (default `projects/projects.json`) |
 | `confirm_medium` | medium risk par bhi poocho |
 
 ## Agla kaam
-Phase 4 (voice wake word behtar karna / local STT), Phase 5 (memory: SQLite state),
-Phase 8 (`llm_brain.py`: Ollama ya API se asli samajh).
+Phase 4 (voice: behtar wake word / local STT), Phase 8 (`llm_brain.py`: Ollama ya API se
+asli samajh — memory ka context isi ko khilayenge).

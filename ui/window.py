@@ -204,6 +204,9 @@ class BuddyApp:
         self._refresh_status()
         self._write("On. Standby pe hai. BUDDY kaho, phir kaam bolo.")
         self._write("Type bhi chalega: buddy echo salam")
+        recap = self.service.recap(3)
+        if recap:
+            self._write("Pichhli dafa: " + " | ".join(recap))
         if err:
             self._write("Mic: " + err)
 

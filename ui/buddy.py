@@ -7,6 +7,7 @@ import threading
 from brain.buddy_gate import BuddyGate
 from core import registry
 from core.logger import setup_logging
+from core.memory import safe_memory
 from ui.cli import HELP, run_once, show
 from voice.local_ear import LocalEar
 
@@ -57,6 +58,14 @@ def session() -> None:
         print("Mic on hai (Windows speech, isi machine pe).")
     else:
         print(f"Mic off: {voice_err}. Type se chalta rahega.")
+
+    mem = safe_memory()
+    if mem:
+        recap = mem.recap(3)
+        if recap:
+            print("Pichhli dafa:")
+            for line in recap:
+                print(f"  {line}")
 
     def keyboard() -> None:
         while not stop.is_set():
@@ -114,7 +123,7 @@ def session() -> None:
             elif turn.kind == "run":
                 command = _tool_command(turn.command)
                 if not _meta(command, dry):
-                    show(run_once(command, dry_run=dry["on"]))
+                    show(run_once(command, dry_run=dry["on"], source=src))
                 print("Standby. BUDDY kaho.")
 
             if src == "mic" and voice_ok:

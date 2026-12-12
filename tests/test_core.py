@@ -24,6 +24,7 @@ class Base(unittest.TestCase):
         self.ws.mkdir()
         cfg.set("allowed_paths", [str(self.ws)])
         cfg.set("confirm_medium", False)
+        cfg.set("memory_db", str(self.tmp / "buddy.db"))  # asli yaaddasht ko na chhoo
         registry.discover()
 
     def tearDown(self):

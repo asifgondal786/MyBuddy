@@ -7,12 +7,23 @@ from typing import Callable
 
 from core import registry
 from core.logger import audit
+from core.memory import safe_memory
 from core.models import Action, Result, Risk
 from safety import policy
 
 log = logging.getLogger("jarvis.executor")
 
 ConfirmFn = Callable[[object, dict, Risk], bool]
+
+
+def _remember(tool_name: str, args: dict, ok: bool, output: str = "", ms: int = 0, note: str = "") -> None:
+    """Phase 5: har action yaaddasht mein. DB fail ho to action na ruke."""
+    try:
+        mem = safe_memory()
+        if mem:
+            mem.log_action(tool_name, args, ok=ok, output=output, ms=ms, note=note)
+    except Exception:  # pragma: no cover
+        log.exception("Memory mein action likha nahi gaya")
 
 
 def execute(action: Action, confirm: ConfirmFn | None = None, dry_run: bool = False) -> Result:
@@ -30,10 +41,12 @@ def execute(action: Action, confirm: ConfirmFn | None = None, dry_run: bool = Fa
 
     if not decision.allowed:
         audit(tool.name, args, risk.value, "blocked", decision.reason)
+        _remember(tool.name, args, False, decision.reason, note="blocked")
         return Result.failure(f"BLOCKED: {decision.reason}")
 
     if dry_run:
         audit(tool.name, args, risk.value, "dry-run")
+        _remember(tool.name, args, True, "dry-run", note="dry-run")
         msg = f"[dry-run] {tool.name} {args} | risk={risk.value} | confirm={'haan' if decision.needs_confirm else 'nahi'}"
         return Result.success(msg, dry_run=True, risk=risk.value)
 
@@ -41,6 +54,7 @@ def execute(action: Action, confirm: ConfirmFn | None = None, dry_run: bool = Fa
         approved = bool(confirm(tool, args, risk)) if confirm else False
         if not approved:
             audit(tool.name, args, risk.value, "denied")
+            _remember(tool.name, args, False, "confirmation nahi mili", note="denied")
             return Result.failure("Confirmation nahi mili, action cancel.")
 
     t0 = time.time()
@@ -53,4 +67,5 @@ def execute(action: Action, confirm: ConfirmFn | None = None, dry_run: bool = Fa
         result = Result.failure(f"{type(e).__name__}: {e}")
     ms = int((time.time() - t0) * 1000)
     audit(tool.name, args, risk.value, "ok" if result.ok else "error", result.error or result.output[:200], ms)
+    _remember(tool.name, args, result.ok, result.error or result.output[:500], ms)
     return result

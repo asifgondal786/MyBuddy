@@ -129,6 +129,22 @@ def _opt(name: str):
     return lambda m, t: Action(name, {})
 
 
+def _slug(text: str, words: int = 3) -> str:
+    bits = re.findall(r"[a-z0-9]+", text.lower())[:words]
+    return "-".join(bits) or "note"
+
+
+def _remember(rest: str) -> Action:
+    """'yaad rakho key = value' ya 'yaad rakho poori baat'."""
+    rest = _q(rest)
+    if "=" in rest:
+        key, _, value = rest.partition("=")
+        key, value = _q(key), _q(value)
+        if key and value:
+            return Action("remember", {"key": key, "value": value})
+    return Action("remember", {"key": _slug(rest), "value": rest})
+
+
 # (regex, handler) — upar wale pehle chaltay hain. Poora match hona zaroori hai.
 RULES: list[tuple[str, object]] = [
     # ---- projects (Phase 2) ----
@@ -180,6 +196,16 @@ RULES: list[tuple[str, object]] = [
     (r"git diff", _opt("git_diff")),
     (r"git commit (?P<message>.+)", lambda m, t: Action("git_commit", {"message": _q(m.group("message"))})),
 
+    # ---- memory (Phase 5) ----
+    (r"(?:yaad rakho|yaad rakh|yaad rakhe|remember|note karo|note kar lo) (?P<rest>.+)",
+     lambda m, t: _remember(m.group("rest"))),
+    (r"(?:yaad hai|yaad karo|recall|kya yaad hai)(?: (?P<q>.+))?",
+     lambda m, t: Action("recall", {"query": _q(m.group("q"))} if m.group("q") else {})),
+    (r"(?:bhool jao|bhul jao|bhool ja|forget|yaad se hatao) (?P<key>\S+)",
+     lambda m, t: Action("forget", {"key": m.group("key")})),
+    (r"(?:history|kya kiya tha|recent|pichhla kaam|ab tak kya kiya)", _opt("history")),
+    (r"(?:memory stats|memory|yaaddasht|kitna yaad hai)", _opt("memory_stats")),
+
     # ---- system ----
     (r"(?:system info|system|pc ka haal|haal batao|pc kaisa hai)", _opt("system_info")),
     (r"(?:screenshot|screen shot|screen le lo|screen capture)", _opt("screenshot")),
@@ -189,6 +215,9 @@ RULES: list[tuple[str, object]] = [
 ]
 
 _COMPILED = [(re.compile(f"^(?:{pat})$", re.I), fn) for pat, fn in RULES]
+
+# Ye tool naam bhi hain aur aam bol chaal ke lafz bhi. Inke liye pehle rules dekho.
+SOFT_VERBS = {"remember"}
 
 
 class RuleBrain(Brain):
@@ -200,9 +229,11 @@ class RuleBrain(Brain):
         if not text:
             return None
 
-        direct = self._direct_if_tool(text)
-        if direct:
-            return direct
+        soft = text.partition(" ")[0].lower() in SOFT_VERBS
+        if not soft:
+            direct = self._direct_if_tool(text)
+            if direct:
+                return direct
 
         for rx, handler in _COMPILED:
             m = rx.match(text)
@@ -210,7 +241,8 @@ class RuleBrain(Brain):
                 action = handler(m, text)  # type: ignore[operator]
                 if action:
                     return action
-        return None
+
+        return self._direct_if_tool(text) if soft else None
 
     def _direct_if_tool(self, text: str) -> Action | None:
         """Tool ka seedha naam, ya us se milta julta naam (typo)."""

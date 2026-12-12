@@ -7,6 +7,7 @@ from brain import make_brain
 from core import registry
 from core.executor import execute
 from core.logger import setup_logging
+from core.memory import safe_memory
 from core.models import Result, Risk
 
 HELP = """Commands:
@@ -20,6 +21,13 @@ Seedha tool:
   read_file README.md
   write_file path=a.txt content="hello"
   project_start name=tajir
+Yaaddasht (Phase 5):
+  yaad rakho tajir-port = 3000
+  yaad rakho mera naam Ali hai
+  yaad hai tajir
+  bhool jao tajir-port
+  history
+  memory
 Aam bol chaal (RuleBrain):
   projects dikhao
   tajir chalao            (registry ka project)
@@ -62,7 +70,11 @@ def meta_text(line: str) -> str | None:
     return None
 
 
-def run_once(text: str, dry_run: bool = False, confirm=ask_confirm) -> Result:
+def run_once(text: str, dry_run: bool = False, confirm=ask_confirm, source: str = "cli") -> Result:
+    if text.strip():
+        mem = safe_memory()
+        if mem:
+            mem.log_turn(text, source)
     try:
         action = make_brain().decide(text)
     except ValueError as e:

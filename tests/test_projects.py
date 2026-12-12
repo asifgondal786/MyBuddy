@@ -22,6 +22,7 @@ class Base(unittest.TestCase):
         cfg.set("allowed_paths", [str(self.ws)])
         cfg.set("projects_file", str(self.tmp / "projects.json"))
         cfg.set("confirm_medium", False)
+        cfg.set("memory_db", str(self.tmp / "buddy.db"))
         registry.discover()
         self._make_tree()
 

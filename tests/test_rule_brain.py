@@ -21,6 +21,7 @@ class Base(unittest.TestCase):
         (self.ws / "notes.md").write_text("salam", encoding="utf-8")
         cfg.set("allowed_paths", [str(self.ws)])
         cfg.set("projects_file", str(self.tmp / "projects.json"))
+        cfg.set("memory_db", str(self.tmp / "buddy.db"))
         cfg.set("brain", "rule")
         registry.discover()
         self.brain = RuleBrain()

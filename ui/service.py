@@ -7,6 +7,7 @@ import threading
 from brain.buddy_gate import BuddyGate
 from core import registry
 from core.logger import setup_logging
+from core.memory import safe_memory
 from core.models import Result
 from ui.cli import HELP, run_once
 from voice.local_ear import LocalEar
@@ -48,6 +49,15 @@ class BuddyService:
         if self.mic_ok:
             return "Standby — BUDDY kaho"
         return "On — mic nahi, type karo"
+
+    def recap(self, limit: int = 3) -> list[str]:
+        mem = safe_memory()
+        if not mem:
+            return []
+        try:
+            return mem.recap(limit)
+        except Exception:
+            return []
 
     def start(self) -> str:
         self.stop()
@@ -105,11 +115,11 @@ class BuddyService:
         if turn.kind != "run":
             return []
         command = _tool_command(turn.command)
-        lines = [self._dispatch(command, confirm)]
+        lines = [self._dispatch(command, confirm, src)]
         lines.append("Standby. BUDDY kaho.")
         return lines
 
-    def _dispatch(self, command: str, confirm) -> str:
+    def _dispatch(self, command: str, confirm, src: str = "kb") -> str:
         low = command.lower()
         if low == "help":
             return HELP
@@ -120,14 +130,14 @@ class BuddyService:
             ]
             return "\n".join(rows)
         if low == "projects":
-            return _result_text(run_once("project_list", confirm=confirm))
+            return _result_text(run_once("project_list", confirm=confirm, source=src))
         if low.startswith("help "):
             tool = registry.get(command.split(None, 1)[1].lower())
             return tool.usage() if tool else "Aisa tool nahi."
         if low.startswith("dryrun"):
             self.dry = low.endswith("on")
             return f"Dry-run {'ON' if self.dry else 'OFF'}"
-        return _result_text(run_once(command, dry_run=self.dry, confirm=confirm))
+        return _result_text(run_once(command, dry_run=self.dry, confirm=confirm, source=src))
 
     def _mic(self, gen: int, ear: LocalEar) -> None:
         while gen == self._gen:
