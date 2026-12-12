@@ -15,6 +15,8 @@ DEFAULTS: dict[str, Any] = {
     "allowed_paths": ["workspace"],
     "confirm_medium": False,      # True karo to medium risk par bhi poochega
     "command_timeout": 60,        # seconds
+    "process_start_grace": 2.0,   # process_start itna waqt dekhta hai ke bacha zinda hai ya nahi
+    "brain": "rule",              # rule | direct
     "max_output_chars": 20000,
     "log_level": "INFO",
     "log_dir": "logs",

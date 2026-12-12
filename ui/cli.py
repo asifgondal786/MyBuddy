@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from brain.direct_brain import DirectBrain
+from brain import make_brain
 from core import registry
 from core.executor import execute
 from core.logger import setup_logging
@@ -11,16 +11,25 @@ from core.models import Result, Risk
 
 HELP = """Commands:
   tools                 saare tools ki list
+  projects              registry ke projects
   help <tool>           tool ka usage
   dryrun on|off         pehle bataye, chalaye nahi
   exit                  bahar
-Tool chalane ke tareeqe:
+Seedha tool:
   echo hello
   read_file README.md
-  run_command dir
   write_file path=a.txt content="hello"
-  process_start name=web command="python -m http.server 8000" port=8000
-  git_status {"path": "."}
+  project_start name=tajir
+Aam bol chaal (RuleBrain):
+  projects dikhao
+  tajir chalao            (registry ka project)
+  tajir band karo
+  folder kholo E:\\Tajir
+  google.com kholo
+  notepad kholo
+  server logs web
+  git status
+  haal batao
 """
 
 
@@ -38,13 +47,28 @@ def show(res: Result) -> None:
         print(f"[ERR] {res.error}")
 
 
+def meta_text(line: str) -> str | None:
+    """help / tools / projects — ye tool nahi hain, seedha text wapas."""
+    low = line.strip().lower()
+    if low == "help":
+        return HELP
+    if low == "tools":
+        return "\n".join(
+            f"  {t.name:<18} [{t.risk_level.value:<9}] {t.description}" for t in registry.all_tools()
+        )
+    if low == "projects":
+        res = run_once("project_list")
+        return res.output if res.ok else f"[ERR] {res.error}"
+    return None
+
+
 def run_once(text: str, dry_run: bool = False, confirm=ask_confirm) -> Result:
     try:
-        action = DirectBrain().decide(text)
+        action = make_brain().decide(text)
     except ValueError as e:
         return Result.failure(f"Samajh nahi aya: {e}")
     if action is None:
-        return Result.failure("Khali command.")
+        return Result.failure("Samajh nahi aya. 'help' dekho ya seedha tool ka naam likho.")
     return execute(action, confirm=confirm, dry_run=dry_run)
 
 
@@ -69,6 +93,8 @@ def repl() -> None:
         elif low == "tools":
             for t in registry.all_tools():
                 print(f"  {t.name:<18} [{t.risk_level.value:<9}] {t.description}")
+        elif low == "projects":
+            show(run_once("project_list"))
         elif low.startswith("help "):
             t = registry.get(line.split(None, 1)[1])
             print(t.usage() if t else "Aisa tool nahi.")

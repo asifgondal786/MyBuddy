@@ -5,8 +5,6 @@ Phase 3 mein isay RuleBrain (intent patterns + fuzzy matching) se badal dena; ba
 from __future__ import annotations
 
 import json
-import os
-import shlex
 
 from brain.base import Brain
 from core import registry
@@ -17,6 +15,34 @@ def _unquote(s: str) -> str:
     if len(s) >= 2 and s[0] == s[-1] and s[0] in ("'", '"'):
         return s[1:-1]
     return s
+
+
+def tokenize(text: str) -> list[str]:
+    """Whitespace se split karo, magar quotes ke andar ki space na toote.
+
+    shlex posix=True Windows paths (E:\\Tajir) ko kha jata hai, aur posix=False
+    quotes token ke sath chhod deta hai. Is liye apna chhota tokenizer.
+    """
+    tokens: list[str] = []
+    buf: list[str] = []
+    quote: str | None = None
+    for ch in text:
+        if quote:
+            buf.append(ch)
+            if ch == quote:
+                quote = None
+        elif ch in ("'", '"'):
+            quote = ch
+            buf.append(ch)
+        elif ch.isspace():
+            if buf:
+                tokens.append("".join(buf))
+                buf = []
+        else:
+            buf.append(ch)
+    if buf:
+        tokens.append("".join(buf))
+    return tokens
 
 
 class DirectBrain(Brain):
@@ -33,10 +59,7 @@ class DirectBrain(Brain):
         if not tool:
             return Action(name, {})
 
-        try:
-            tokens = shlex.split(rest, posix=(os.name != "nt")) if rest else []
-        except ValueError:
-            tokens = rest.split()
+        tokens = tokenize(rest) if rest else []
         args: dict = {}
         positional: list[str] = []
         for t in tokens:

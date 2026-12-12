@@ -1,18 +1,60 @@
-# JARVIS: Phase 0 + 1 Starter
+# JARVIS: Phase 0 + 1 + 2 + 3
 
 Brain swappable hai, hands (tools) ready hain. Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
 
-## Chalane ka tareeqa (Windows)
+## Chalane ka tareeqa (Windows, local PC)
+Buddy cloud pe nahi chalta. Vercel ya Supabase ki zaroorat nahi.
+Standby pe rehta hai, aur sirf tab kaam karta hai jab tum **BUDDY** kehte (ya likhte) ho.
+
 ```
-cd jarvis
-python main.py                 # interactive CLI
-python main.py echo salam      # ek command chalao
-python main.py --dry-run run_command git push
-run.bat                        # venv bana kar chalata hai
+cd E:\MYBuddy
+python main.py                 # window: password, On/Off, startup
+python main.py --console       # terminal standby
+python main.py echo salam      # ek command seedha
+run.bat
 ```
+
+Pehli dafa window password mangti hai. Unlock ke baad mic On hota hai.
+**On** / **Off** se sunna band ya chalu karo. **Lock** se password wapas lagta hai.
+Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai, maslan `buddy echo salam`.
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (23 tests)
+Tests: `python -m unittest discover -s tests -t .`  (59 tests)
+
+## Aam bol chaal (RuleBrain, Phase 3)
+Tool ka poora naam yaad rakhna zaroori nahi. Roman Urdu / English dono chalte hain:
+```
+jarvis> projects dikhao
+jarvis> scan karo
+jarvis> health
+jarvis> CareerBridge-Frontend chalao      # registry ka project
+jarvis> CareerBridge-Frontend band karo
+jarvis> folder kholo E:\Tajir
+jarvis> google.com kholo
+jarvis> notepad kholo
+jarvis> notes.md padho
+jarvis> likho a.txt salam duniya
+jarvis> dhoondo def foo in workspace
+jarvis> logs web
+jarvis> haal batao
+jarvis> please projects dikhao            # "please/zara" wagera ignore ho jate hain
+```
+Seedha tool syntax bhi chalta hai (`write_file path=a.txt content="hi"`), aur tool ke naam
+mein chhoti typo bhi pakar li jati hai (`proces_status` -> `process_status`).
+
+## Projects (Phase 2)
+`projects/projects.json` mein har project: naam, path, kind, start command, port, url, notes.
+Kind aur start command khud andaza lag jate hain (`package.json` scripts, `pubspec.yaml`, `main.py`...).
+```
+jarvis> project_scan roots=E:\ depth=2        # naye projects dhoond kar add karo
+jarvis> project_add name=tajir path=E:\Tajir port=3000
+jarvis> project_list
+jarvis> project_health                        # folder, git, port, process
+jarvis> project_start name=tajir              # process_start ko reuse karta hai
+jarvis> project_stop name=tajir
+jarvis> project_remove name=tajir             # sirf registry se, files safe
+```
+Scan root `config.json` ke `project_scan_roots` mein bhi set kar sakte ho.
 
 ## CLI example
 ```
@@ -27,12 +69,12 @@ jarvis> process_stop web
 jarvis> git_status path=E:\Tajir
 ```
 
-## Tools (Phase 1)
+## Tools (Phase 1 + 2)
 | Risk | Tools |
 |---|---|
-| safe | echo, read_file, list_dir, search_in_files, process_status, process_logs, git_status, git_diff, system_info, open_url, open_folder, clipboard_get |
-| medium | run_command, write_file, edit_file, restore_backup, process_start, process_stop, git_commit, open_app, clipboard_set, screenshot |
-| dangerous | delete_file, git_push (aur run_command/process_start agar command mein push/install/rm/deploy wagera ho) |
+| safe | echo, read_file, list_dir, search_in_files, process_status, process_logs, git_status, git_diff, system_info, open_url, open_folder, clipboard_get, **project_list, project_scan, project_health, project_open** |
+| medium | run_command, write_file, edit_file, restore_backup, process_start, process_stop, git_commit, open_app, clipboard_set, screenshot, **project_add, project_start, project_stop** |
+| dangerous | delete_file, git_push, **project_remove** (aur run_command/process_start agar command mein push/install/rm/deploy wagera ho) |
 
 ## Safety (shuru se built-in)
 - **Sandbox:** write/commands sirf `config.json` ke `allowed_paths` ke andar. **Apne project folders yahan add karo:**
@@ -55,18 +97,34 @@ class MyTool(Tool):
 ```
 
 ## Brain ko badalna
-`brain/base.py` mein `Brain.decide(text, context) -> Action`. Abhi `DirectBrain` hai (`tool key=value`).
-Phase 3: `rule_brain.py` (rapidfuzz, Roman Urdu patterns), Phase 8: `llm_brain.py` (Ollama/API). Executor, tools, safety wahi rahenge.
+`brain/base.py` mein `Brain.decide(text, context) -> Action`. Do brains maujood hain:
+- `direct_brain.py` — `tool key=value` (Phase 0/1)
+- `rule_brain.py` — Roman Urdu + English intents, fuzzy tool naam (Phase 3)
+
+`config.json` ka `"brain": "rule"` ya `"direct"` chunta hai. Phase 8: `llm_brain.py` (Ollama/API).
+Executor, tools, safety wahi rahenge.
+
+RuleBrain mein naya pattern: `brain/rule_brain.py` ke `RULES` list mein `(regex, handler)` daalo.
 
 ## Structure
 ```
-core/    models, config, logger, registry, executor
-brain/   base.py, direct_brain.py   (rule_brain / llm_brain baad mein)
-tools/   shell, files, process, git, system, dummy
+core/    models, config, logger, registry, executor, projects (Phase 2)
+brain/   base.py, direct_brain.py, rule_brain.py, buddy_gate.py
+tools/   shell, files, process, git, system, projects, dummy
 safety/  policy.py
-projects/ projects.json (Phase 2)   memory/ (state, Phase 5 SQLite)
-ui/      cli.py   voice/ (Phase 7)  plugins/  tests/
+projects/ projects.json   memory/ (state)   voice/   ui/   plugins/   tests/
 ```
 
+## Config (config.json)
+| Key | Kaam |
+|---|---|
+| `allowed_paths` | in folders ke andar hi write/command |
+| `project_scan_roots` | `project_scan` inhe dhoondta hai |
+| `process_start_grace` | process_start kitni der dekhe ke bacha zinda hai (default 2.0s) |
+| `brain` | `rule` ya `direct` |
+| `projects_file` | registry ki jagah (default `projects/projects.json`) |
+| `confirm_medium` | medium risk par bhi poocho |
+
 ## Agla kaam
-Phase 2 (Project Registry: `projects.json`, auto-scan, health check) aur Phase 3 (RuleBrain).
+Phase 4 (voice wake word behtar karna / local STT), Phase 5 (memory: SQLite state),
+Phase 8 (`llm_brain.py`: Ollama ya API se asli samajh).

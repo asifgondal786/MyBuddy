@@ -1,0 +1,224 @@
+"""RuleBrain (Phase 3): Roman Urdu + English intents se tool chunna. Koi pip package nahi.
+
+Tarteeb:
+  1. Seedha tool syntax      -> `write_file path=a.txt content="hi"` (DirectBrain)
+  2. Fuzzy tool naam         -> `proces_status` -> `process_status`
+  3. Intent patterns         -> `projects dikhao`, `tajir chalao`, `folder kholo E:\\Tajir`
+  4. Kuch samajh na aye      -> None
+
+Naya pattern add karna: RULES list mein ek (regex, handler) daal do. Handler
+match se Action banata hai, ya None (phir agla rule chalta hai).
+"""
+from __future__ import annotations
+
+import difflib
+import os
+import re
+from pathlib import Path
+
+from brain.base import Brain
+from brain.direct_brain import DirectBrain
+from core import registry
+from core.config import cfg
+from core.models import Action
+
+POLITE = re.compile(r"^(?:please|plz|kindly|zara|abhi|jaldi|acha|ok|okay)\s+", re.I)
+URL_RE = re.compile(r"^[\w.-]+\.(?:com|net|org|io|dev|app|ai|pk|co|me)(?:/|$)", re.I)
+PATH_RE = re.compile(r"^(?:[a-zA-Z]:[\\/]|\.{1,2}[\\/]|~[\\/]?)")
+FOLDER_WORD = re.compile(r"^(?:folder|directory|dir)\s+|\s+(?:folder|directory|dir)$", re.I)
+
+
+def _q(s: str) -> str:
+    return (s or "").strip().strip('"').strip("'").strip()
+
+
+def _clean(text: str) -> str:
+    """Extra space hatao, magar quotes ke andar ka content waise hi rakho."""
+    text = POLITE.sub("", text.strip())
+    out: list[str] = []
+    quote: str | None = None
+    prev_space = False
+    for ch in text:
+        if quote:
+            out.append(ch)
+            if ch == quote:
+                quote = None
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            out.append(ch)
+            prev_space = False
+        elif ch.isspace():
+            if not prev_space:
+                out.append(" ")
+            prev_space = True
+        else:
+            out.append(ch)
+            prev_space = False
+    return "".join(out).strip()
+
+
+def _looks_url(t: str) -> bool:
+    return "://" in t or bool(URL_RE.match(t))
+
+
+def _looks_path(t: str) -> bool:
+    return bool(PATH_RE.match(t)) or "/" in t or "\\" in t
+
+
+def _resolve(t: str) -> Path:
+    p = Path(os.path.expandvars(t)).expanduser()
+    if not p.is_absolute():
+        p = cfg.workdir / p
+    return p
+
+
+def _project(name: str):
+    """Registry se project (thora galat spelling bhi chal jaye)."""
+    from core.projects import ProjectRegistry
+
+    try:
+        return ProjectRegistry().get(_q(name))
+    except Exception:
+        return None
+
+
+def _open(target: str) -> Action | None:
+    """'X kholo' -> URL / project / folder / file / app, jo bhi theek baithe."""
+    t = FOLDER_WORD.sub("", _q(target)).strip()
+    if not t:
+        return None
+    if _looks_url(t):
+        return Action("open_url", {"url": t})
+    proj = _project(t)
+    if proj:
+        return Action("project_open", {"name": proj.name})
+    p = _resolve(t)
+    if p.is_dir():
+        return Action("open_folder", {"path": t})
+    if p.is_file():
+        return Action("read_file", {"path": t})
+    if _looks_path(t):
+        return Action("open_folder", {"path": t})  # saaf error: folder nahi mila
+    return Action("open_app", {"app": t})
+
+
+def _start(name: str) -> Action:
+    proj = _project(name)
+    if proj:
+        return Action("project_start", {"name": proj.name})
+    return Action("open_app", {"app": _q(name)})
+
+
+def _stop(name: str) -> Action:
+    proj = _project(name)
+    if proj:
+        return Action("project_stop", {"name": proj.name})
+    return Action("process_stop", {"name": _q(name)})
+
+
+def _command(cmd: str) -> Action:
+    """'chalao X' -> project ho to project_start, warna shell command."""
+    proj = _project(cmd)
+    if proj:
+        return Action("project_start", {"name": proj.name})
+    return Action("run_command", {"command": _q(cmd)})
+
+
+def _opt(name: str):
+    return lambda m, t: Action(name, {})
+
+
+# (regex, handler) — upar wale pehle chaltay hain. Poora match hona zaroori hai.
+RULES: list[tuple[str, object]] = [
+    # ---- projects (Phase 2) ----
+    (r"(?:(?:list|show|dikhao|batao) )?(?:saare |sab )?(?:projects?|projekts?)"
+     r"(?: ki list| list| dikhao| batao| show| status)?", _opt("project_list")),
+    (r"(?:project )?scan(?: karo| chalao)?(?: (?P<roots>.+))?",
+     lambda m, t: Action("project_scan", {"roots": m.group("roots")} if m.group("roots") else {})),
+    (r"(?:project )?health(?: check)?(?: (?P<name>[\w.-]+))?",
+     lambda m, t: Action("project_health", {"name": m.group("name")} if m.group("name") else {})),
+    (r"project add (?P<name>[\w.-]+) (?P<path>.+)",
+     lambda m, t: Action("project_add", {"name": m.group("name"), "path": _q(m.group("path"))})),
+
+    # ---- start / stop ----
+    (r"(?P<name>[\w.-]+) (?:chalao|chala do|start karo|start|run karo)",
+     lambda m, t: _start(m.group("name"))),
+    (r"(?:chalao|run|start) (?P<cmd>.+)", lambda m, t: _command(m.group("cmd"))),
+    (r"(?P<name>[\w.-]+) (?:band karo|band kar|band|stop karo|stop|rok do|rok)",
+     lambda m, t: _stop(m.group("name"))),
+    (r"(?:band karo|stop|rok) (?P<name>.+)", lambda m, t: _stop(m.group("name"))),
+
+    # ---- open (verb last / verb first) ----
+    (r"(?:file|folder|dir|directory) (?:kholo|khol do|open) (?P<target>.+)",
+     lambda m, t: _open(m.group("target"))),
+    (r"(?P<target>.+?) (?:kholo|khol do|open karo|open kar|open)",
+     lambda m, t: _open(m.group("target"))),
+    (r"(?:open|kholo) (?P<target>.+)", lambda m, t: _open(m.group("target"))),
+
+    # ---- files ----
+    (r"(?P<path>.+?) (?:padho|parho|read karo|read)$",
+     lambda m, t: Action("read_file", {"path": _q(m.group("path"))})),
+    (r"(?:file )?(?:padho|parho|read) (?P<path>.+)",
+     lambda m, t: Action("read_file", {"path": _q(m.group("path"))})),
+    (r"(?:likho|write) (?P<path>\S+) (?P<content>.+)",
+     lambda m, t: Action("write_file", {"path": _q(m.group("path")), "content": _q(m.group("content"))})),
+    (r"(?:dhoondo|dhundo|search|find) (?P<pattern>.+?)(?: in (?P<path>\S+))?",
+     lambda m, t: Action("search_in_files", {"pattern": _q(m.group("pattern")),
+                                             **({"path": m.group("path")} if m.group("path") else {})})),
+    (r"(?:list|ls|dikhao)(?: (?P<path>\S+))?",
+     lambda m, t: Action("list_dir", {"path": m.group("path")} if m.group("path") else {})),
+
+    # ---- processes ----
+    (r"(?:(?:list|show|dikhao) )?(?:processes|procs|process status)(?: dikhao| batao| list| show)?",
+     _opt("process_status")),
+    (r"(?:kya chal raha(?: hai)?|running|kaun chal raha hai)", _opt("process_status")),
+    (r"(?:logs|log) (?P<name>\S+)", lambda m, t: Action("process_logs", {"name": m.group("name")})),
+
+    # ---- git ----
+    (r"git status", _opt("git_status")),
+    (r"git diff", _opt("git_diff")),
+    (r"git commit (?P<message>.+)", lambda m, t: Action("git_commit", {"message": _q(m.group("message"))})),
+
+    # ---- system ----
+    (r"(?:system info|system|pc ka haal|haal batao|pc kaisa hai)", _opt("system_info")),
+    (r"(?:screenshot|screen shot|screen le lo|screen capture)", _opt("screenshot")),
+    (r"(?:clipboard|clipboard dikhao|clipboard padho|clipboard kya hai)", _opt("clipboard_get")),
+    (r"(?:clipboard me (?:rakho|likho)|copy) (?P<text>.+)",
+     lambda m, t: Action("clipboard_set", {"text": _q(m.group("text"))})),
+]
+
+_COMPILED = [(re.compile(f"^(?:{pat})$", re.I), fn) for pat, fn in RULES]
+
+
+class RuleBrain(Brain):
+    def __init__(self) -> None:
+        self._direct = DirectBrain()
+
+    def decide(self, user_text: str, context: dict | None = None) -> Action | None:
+        text = _clean(user_text)
+        if not text:
+            return None
+
+        direct = self._direct_if_tool(text)
+        if direct:
+            return direct
+
+        for rx, handler in _COMPILED:
+            m = rx.match(text)
+            if m:
+                action = handler(m, text)  # type: ignore[operator]
+                if action:
+                    return action
+        return None
+
+    def _direct_if_tool(self, text: str) -> Action | None:
+        """Tool ka seedha naam, ya us se milta julta naam (typo)."""
+        first, _, _rest = text.partition(" ")
+        names = [t.name for t in registry.all_tools()]
+        if first in names:
+            return self._direct.decide(text)
+        close = difflib.get_close_matches(first.lower(), names, n=1, cutoff=0.82)
+        if close:
+            return self._direct.decide(close[0] + text[len(first):])
+        return None

@@ -1,5 +1,9 @@
 {
   "allowed_paths": ["workspace"],
+  "project_scan_roots": ["workspace"],
+  "projects_file": "memory/projects.json",
   "confirm_medium": false,
-  "command_timeout": 60
+  "command_timeout": 60,
+  "process_start_grace": 2.0,
+  "brain": "rule"
 }

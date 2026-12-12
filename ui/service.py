@@ -1,0 +1,152 @@
+"""Listening on/off. Mic audio stays on this machine."""
+from __future__ import annotations
+
+import queue
+import threading
+
+from brain.buddy_gate import BuddyGate
+from core import registry
+from core.logger import setup_logging
+from core.models import Result
+from ui.cli import HELP, run_once
+from voice.local_ear import LocalEar
+
+
+def _tool_command(command: str) -> str:
+    name, sep, rest = command.strip().partition(" ")
+    return name.lower() + (sep + rest if sep else "")
+
+
+def _result_text(res: Result) -> str:
+    if res.ok:
+        return res.output if res.output else "[OK]"
+    lines = []
+    if res.output:
+        lines.append(res.output)
+    lines.append(f"[ERR] {res.error}")
+    return "\n".join(lines)
+
+
+class BuddyService:
+    def __init__(self) -> None:
+        setup_logging()
+        registry.discover()
+        self.gate = BuddyGate("buddy")
+        self.listening = False
+        self.mic_ok = False
+        self.dry = False
+        self._ear: LocalEar | None = None
+        self._modes: queue.Queue[str] = queue.Queue()
+        self._inbox: queue.Queue[str] = queue.Queue()
+        self._gen = 0
+
+    def status(self) -> str:
+        if not self.listening:
+            return "Off"
+        if self.gate.armed:
+            return "Kaam sun raha hoon"
+        if self.mic_ok:
+            return "Standby — BUDDY kaho"
+        return "On — mic nahi, type karo"
+
+    def start(self) -> str:
+        self.stop()
+        self.listening = True
+        self.gate.armed = False
+        ear = LocalEar()
+        ok, err = ear.start()
+        self._ear = ear
+        self.mic_ok = ok
+        if not ok:
+            ear.close()
+            self._ear = None
+            return err or "Mic start nahi hua"
+        self._gen += 1
+        gen = self._gen
+        threading.Thread(target=self._mic, args=(gen, ear), daemon=True).start()
+        self._modes.put("WAKE")
+        return ""
+
+    def stop(self) -> None:
+        self.listening = False
+        self.mic_ok = False
+        self.gate.armed = False
+        self._gen += 1
+        self._drain(self._modes)
+        self._modes.put("QUIT")
+        ear = self._ear
+        self._ear = None
+        if ear:
+            ear.close()
+        self._drain(self._inbox)
+
+    def poke_mode(self) -> None:
+        if self.listening and self.mic_ok:
+            self._modes.put("TASK" if self.gate.armed else "WAKE")
+
+    def drain_mic(self) -> list[str]:
+        return self._drain(self._inbox)
+
+    def handle_text(self, text: str, src: str = "kb", confirm=None) -> list[str]:
+        if not self.listening:
+            return ["Buddy off hai. On karo."]
+        turn = self.gate.feed(text)
+        if turn.kind == "exit":
+            self.stop()
+            return ["Listening off."]
+        if turn.kind == "ignore":
+            if src == "kb" and text.strip() and turn.note:
+                return [turn.note]
+            return []
+        if turn.kind == "listen":
+            return [turn.note or "Haan. Kaam bolo."]
+        if turn.kind == "cancel":
+            return [turn.note or "Theek hai. Standby pe hoon."]
+        if turn.kind != "run":
+            return []
+        command = _tool_command(turn.command)
+        lines = [self._dispatch(command, confirm)]
+        lines.append("Standby. BUDDY kaho.")
+        return lines
+
+    def _dispatch(self, command: str, confirm) -> str:
+        low = command.lower()
+        if low == "help":
+            return HELP
+        if low == "tools":
+            rows = [
+                f"{t.name:<18} [{t.risk_level.value:<9}] {t.description}"
+                for t in registry.all_tools()
+            ]
+            return "\n".join(rows)
+        if low == "projects":
+            return _result_text(run_once("project_list", confirm=confirm))
+        if low.startswith("help "):
+            tool = registry.get(command.split(None, 1)[1].lower())
+            return tool.usage() if tool else "Aisa tool nahi."
+        if low.startswith("dryrun"):
+            self.dry = low.endswith("on")
+            return f"Dry-run {'ON' if self.dry else 'OFF'}"
+        return _result_text(run_once(command, dry_run=self.dry, confirm=confirm))
+
+    def _mic(self, gen: int, ear: LocalEar) -> None:
+        while gen == self._gen:
+            try:
+                mode = self._modes.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            if mode == "QUIT" or gen != self._gen:
+                break
+            msg = ear.command(mode)
+            if gen == self._gen and self.listening:
+                self._inbox.put(msg)
+
+    @staticmethod
+    def _drain(q: queue.Queue) -> list:
+        items = []
+        while True:
+            try:
+                items.append(q.get_nowait())
+            except queue.Empty:
+                break
+        return items

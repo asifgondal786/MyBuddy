@@ -115,6 +115,16 @@ def _fmt_age(sec: float) -> str:
     return f"{h}h{m:02d}m{s:02d}s" if h else f"{m}m{s:02d}s"
 
 
+def _settle(proc: subprocess.Popen, grace: float) -> None:
+    """Process ko thoda waqt do. Windows par cmd+python ka startup hi 0.5s le leta hai,
+    is liye foran marta hua process bhi der se pata chalta hai."""
+    deadline = time.time() + max(0.2, grace)
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            return
+        time.sleep(0.05)
+
+
 @register
 class ProcessStart(Tool):
     name = "process_start"
@@ -156,7 +166,7 @@ class ProcessStart(Tool):
             lf.flush()
             proc = subprocess.Popen(command, shell=True, cwd=str(wd), stdout=lf, stderr=subprocess.STDOUT,
                                     stdin=subprocess.DEVNULL, **kwargs)
-        time.sleep(0.5)
+        _settle(proc, float(cfg.get("process_start_grace", 2.0)))
         if proc.poll() is not None:
             tail = _tail(logfile, 15)
             return Result.failure(f"Process foran band ho gaya (exit {proc.returncode}).", output=tail)
