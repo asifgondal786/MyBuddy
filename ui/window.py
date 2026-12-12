@@ -62,13 +62,12 @@ class BuddyApp:
         self.confirm = tk.Entry(box, show="*", bg=ENTRY, fg=FG, insertbackground=FG, relief="flat", font=("Segoe UI", 12))
         self.confirm.bind("<Return>", lambda _e: self._submit_password())
         self.lock_error = tk.Label(box, text="", bg=CARD, fg="#e07a76", font=("Segoe UI", 10), wraplength=360)
-        self.lock_error.pack(anchor="w", pady=(8, 0))
         self.lock_button = tk.Button(
             box, text="Unlock", command=self._submit_password,
             bg=GREEN, fg="white", activebackground=GREEN, activeforeground="white",
             relief="flat", font=("Segoe UI", 12, "bold"), padx=12, pady=8, cursor="hand2",
         )
-        self.lock_button.pack(fill="x", pady=(12, 0))
+        # confirm + error + button ka order _show_lock mein set hota hai.
 
     def _build_main(self) -> None:
         f = self.main
@@ -154,14 +153,17 @@ class BuddyApp:
         self.lock_error.configure(text="")
         if setup:
             self.lock_hint.configure(text="Pehli dafa password set karo. Ye sirf is PC pe rehta hai.")
-            self.confirm_label.pack(anchor="w")
-            self.confirm.pack(fill="x", ipady=6)
+            self.confirm_label.pack(anchor="w", pady=(0, 0))
+            self.confirm.pack(fill="x", pady=(4, 0), ipady=6)
             self.lock_button.configure(text="Password set karo")
         else:
             self.lock_hint.configure(text="Password do. Uske baad sunna shuru ho jayega.")
             self.confirm.pack_forget()
             self.confirm_label.pack_forget()
             self.lock_button.configure(text="Unlock")
+        # Pack order = screen order. Dobara pack karne se widget neeche chala jata hai.
+        self.lock_error.pack(anchor="w", pady=(8, 0))
+        self.lock_button.pack(fill="x", pady=(12, 0))
         self.pw.focus_set()
 
     def _show_main(self) -> None:
