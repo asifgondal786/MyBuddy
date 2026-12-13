@@ -150,6 +150,23 @@ def _remember(rest: str) -> Action:
     return Action("remember", {"key": _slug(rest), "value": rest})
 
 
+def _routine_at(hour: str, minute: str | None, command: str) -> Action:
+    """'har roz 9 baje X' -> routine_add at=09:00."""
+    h = int(hour)
+    m = int(minute or 0)
+    if not (0 <= h <= 23 and 0 <= m <= 59):
+        return Action("say", {"text": f"Waqt theek nahi lag raha: {hour}:{minute or '00'}"})
+    return Action("routine_add", {"command": _q(command), "at": f"{h:02d}:{m:02d}"})
+
+
+def _routine_every(count: str, unit: str, command: str) -> Action:
+    """'har 30 minute X' / 'har 2 ghante X' -> routine_add every=<seconds>."""
+    n = int(count)
+    unit = unit.lower()
+    secs = n * 3600 if unit.startswith(("ghant", "hour", "h")) else n * 60
+    return Action("routine_add", {"command": _q(command), "every": secs})
+
+
 # (regex, handler) — upar wale pehle chaltay hain. Poora match hona zaroori hai.
 RULES: list[tuple[str, object]] = [
     # ---- projects (Phase 2) ----
@@ -157,7 +174,7 @@ RULES: list[tuple[str, object]] = [
      r"(?: ki list| list| dikhao| batao| show| status)?", _opt("project_list")),
     (r"(?:project )?scan(?: karo| chalao)?(?: (?P<roots>.+))?",
      lambda m, t: Action("project_scan", {"roots": m.group("roots")} if m.group("roots") else {})),
-    (r"(?:project )?health(?: check)?(?: (?P<name>[\w.-]+))?",
+    (r"(?:projects? )?health(?: check)?(?: (?P<name>[\w.-]+))?",
      lambda m, t: Action("project_health", {"name": m.group("name")} if m.group("name") else {})),
     (r"project add (?P<name>[\w.-]+) (?P<path>.+)",
      lambda m, t: Action("project_add", {"name": m.group("name"), "path": _q(m.group("path"))})),
@@ -202,6 +219,17 @@ RULES: list[tuple[str, object]] = [
     (r"git status", _opt("git_status")),
     (r"git diff", _opt("git_diff")),
     (r"git commit (?P<message>.+)", lambda m, t: Action("git_commit", {"message": _q(m.group("message"))})),
+
+    # ---- routines (Phase 9) ----
+    (r"(?:har roz|roz|har din|daily) (?P<h>\d{1,2})(?::(?P<m>\d{2}))? (?:baje|bajay|par|at) (?P<cmd>.+)",
+     lambda m, t: _routine_at(m.group("h"), m.group("m"), m.group("cmd"))),
+    (r"har (?P<n>\d+) (?P<unit>minute|minutes|min|ghanta|ghante|ghanton|hour|hours|h) (?P<cmd>.+)",
+     lambda m, t: _routine_every(m.group("n"), m.group("unit"), m.group("cmd"))),
+    (r"(?:routines?|routine list)(?: ki list| list| dikhao| batao| show)?", _opt("routine_list")),
+    (r"(?:routine chalao|routine run|routine abhi chalao) (?P<name>\S+)",
+     lambda m, t: Action("routine_run", {"name": m.group("name")})),
+    (r"(?:routine hatao|routine delete|routine remove) (?P<name>\S+)",
+     lambda m, t: Action("routine_remove", {"name": m.group("name")})),
 
     # ---- memory (Phase 5) ----
     (r"(?:yaad rakho|yaad rakh|yaad rakhe|remember|note karo|note kar lo) (?P<rest>.+)",

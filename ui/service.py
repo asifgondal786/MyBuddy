@@ -9,6 +9,7 @@ from core import registry
 from core.logger import setup_logging
 from core.memory import safe_memory
 from core.models import Result
+from core.routines import Scheduler
 from ui.cli import HELP, run_once
 from voice.local_ear import LocalEar
 
@@ -39,6 +40,8 @@ class BuddyService:
         self._ear: LocalEar | None = None
         self._modes: queue.Queue[str] = queue.Queue()
         self._inbox: queue.Queue[str] = queue.Queue()
+        self._routines: queue.Queue[str] = queue.Queue()
+        self._scheduler: Scheduler | None = None
         self._gen = 0
 
     def status(self) -> str:
@@ -63,6 +66,7 @@ class BuddyService:
         self.stop()
         self.listening = True
         self.gate.armed = False
+        self._start_scheduler()
         ear = LocalEar()
         ok, err = ear.start()
         self._ear = ear
@@ -82,6 +86,7 @@ class BuddyService:
         self.mic_ok = False
         self.gate.armed = False
         self._gen += 1
+        self._stop_scheduler()
         self._drain(self._modes)
         self._modes.put("QUIT")
         ear = self._ear
@@ -89,6 +94,33 @@ class BuddyService:
         if ear:
             ear.close()
         self._drain(self._inbox)
+
+    # ---------- Phase 9: routines ----------
+    def _start_scheduler(self) -> None:
+        """Routines mic se azad hain: mic fail ho to bhi waqt par chalte rahen."""
+        if self._scheduler:
+            return
+        try:
+            self._scheduler = Scheduler.from_config(on_result=self._routine_done)
+            self._scheduler.start()
+        except (OSError, ValueError, TypeError) as e:
+            self._scheduler = None
+            self._routines.put(f"Scheduler start nahi hua: {e}")
+
+    def _stop_scheduler(self) -> None:
+        if self._scheduler:
+            self._scheduler.stop()
+            self._scheduler = None
+
+    def _routine_done(self, routine, result) -> None:
+        """Scheduler ke thread se aata hai — sirf queue mein daalo, Tk ko chhoo na."""
+        self._routines.put(f"Routine {routine.name}: {'ok' if result.ok else 'ERR'}")
+        body = (result.output if result.ok else (result.error or result.output)) or ""
+        for line in body.splitlines()[:4]:
+            self._routines.put("  " + line)
+
+    def drain_routines(self) -> list[str]:
+        return self._drain(self._routines)
 
     def poke_mode(self) -> None:
         if self.listening and self.mic_ok:
@@ -131,6 +163,8 @@ class BuddyService:
             return "\n".join(rows)
         if low == "projects":
             return _result_text(run_once("project_list", confirm=confirm, source=src))
+        if low in ("routines", "routine"):
+            return _result_text(run_once("routine_list", confirm=confirm, source=src))
         if low.startswith("help "):
             tool = registry.get(command.split(None, 1)[1].lower())
             return tool.usage() if tool else "Aisa tool nahi."

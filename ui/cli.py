@@ -42,6 +42,12 @@ Ek jumle mein kai kaam (Phase 6):
   tajir chalao aur browser mein localhost:3000 kholo
   git status aur git diff
   projects dikhao phir history
+Routines — waqt wale kaam (Phase 9):
+  har roz 9 baje projects health
+  har 30 minute memory
+  routines dikhao
+  routine chalao projects-health
+  routine hatao projects-health
 """
 
 
@@ -70,6 +76,9 @@ def meta_text(line: str) -> str | None:
         )
     if low == "projects":
         res = run_once("project_list")
+        return res.output if res.ok else f"[ERR] {res.error}"
+    if low in ("routines", "routine"):
+        res = run_once("routine_list")
         return res.output if res.ok else f"[ERR] {res.error}"
     return None
 

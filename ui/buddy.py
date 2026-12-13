@@ -8,6 +8,7 @@ from brain.buddy_gate import BuddyGate
 from core import registry
 from core.logger import setup_logging
 from core.memory import safe_memory
+from core.routines import Scheduler
 from ui.cli import HELP, run_once, show
 from voice.local_ear import LocalEar
 
@@ -28,6 +29,9 @@ def _meta(line: str, dry: dict) -> bool:
         return True
     if low == "projects":
         show(run_once("project_list"))
+        return True
+    if low in ("routines", "routine"):
+        show(run_once("routine_list"))
         return True
     if low.startswith("help "):
         tool = registry.get(line.split(None, 1)[1].lower())
@@ -90,9 +94,22 @@ def session() -> None:
         threading.Thread(target=microphone, daemon=True).start()
         modes.put("WAKE")
 
+    # Phase 9: routines waqt par chalein. Mic se azad, is liye voice fail ho to bhi.
+    def routine_done(routine, result) -> None:
+        body = (result.output if result.ok else (result.error or result.output)) or ""
+        lines = [f"Routine {routine.name}: {'ok' if result.ok else 'ERR'}"]
+        lines += [f"  {line}" for line in body.splitlines()[:4]]
+        events.put(("routine", "\n".join(lines)))
+
+    scheduler = Scheduler.from_config(on_result=routine_done)
+    scheduler.start()
+
     try:
         while True:
             src, payload = events.get()
+            if src == "routine":
+                print(payload)
+                continue
             if src == "mic":
                 if payload == "TIMEOUT":
                     if voice_ok:
@@ -130,6 +147,7 @@ def session() -> None:
                 modes.put("TASK" if gate.armed else "WAKE")
     finally:
         stop.set()
+        scheduler.stop()
         modes.put("QUIT")
         ear.close()
         print("Buddy band.")

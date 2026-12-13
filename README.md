@@ -1,7 +1,8 @@
-# JARVIS: Phase 0-6 + 8
+# JARVIS: Phase 0-9
 
-Brain swappable hai, hands (tools) ready hain, yaaddasht hai, local LLM hai, aur ek
-jumle mein kai kaam bhi chal jate hain. Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
+Brain swappable hai, hands (tools) ready hain, yaaddasht hai, local LLM hai, ek jumle
+mein kai kaam chalte hain, aur ab waqt wale kaam (routines) bhi.
+Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
 
 ## Chalane ka tareeqa (Windows, local PC)
 Buddy cloud pe nahi chalta. Vercel ya Supabase ki zaroorat nahi.
@@ -11,6 +12,7 @@ Standby pe rehta hai, aur sirf tab kaam karta hai jab tum **BUDDY** kehte (ya li
 cd E:\MYBuddy
 python main.py                 # window: password, On/Off, startup
 python main.py --console       # terminal standby
+python main.py --due           # jo routines due hain, chala kar bahar
 python main.py echo salam      # ek command seedha
 run.bat
 ```
@@ -20,7 +22,35 @@ Pehli dafa window password mangti hai. Unlock ke baad mic On hota hai.
 Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai, maslan `buddy echo salam`.
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (121 tests)
+Tests: `python -m unittest discover -s tests -t .`  (151 tests)
+
+## Routines — waqt wale kaam (Phase 9)
+Ek routine = ek jumla (jo brain samajhta hai) + waqt. `memory/routines.json` mein rehta hai,
+insaan bhi edit kar sakta hai.
+```
+jarvis> har roz 9 baje projects health
+jarvis> har 30 minute memory
+jarvis> har 2 ghante git status
+jarvis> routines dikhao
+jarvis> routine chalao projects-health
+jarvis> routine hatao projects-health
+```
+```
+projects-health   on  roz 09:00        agla 12h23m  pichhla 13 Dec 20:33 ok  → projects health
+```
+- Chalane ka raasta wahi hai jo tumhara hai: `brain.plan()` → `run_plan()`. Is liye safety,
+  audit aur memory routines par bhi lagte hain.
+- **Routine background mein chalta hai — poochhne wala koi nahi.** DANGEROUS step bina
+  confirm ke cancel ho jata hai (aur MEDIUM tab jab `confirm_medium: true` ho). Is liye
+  routine mein woh kaam rakho jo bina poochhe theek hain: health check, `git status`, `memory`.
+- Roz wala routine chhoot jaye (PC band tha) to wo **agli subah** chalega, foran nahi.
+  `every` wala routine (har 30 minute) chhoot jaye to app khulte hi ek dafa chal jata hai.
+- Scheduler window ke **On** ke saath chalta hai (mic se azad — mic fail ho to bhi routines chalte
+  hain), console session mein khud chalta hai, aur `python main.py --due` Windows Task Scheduler
+  se bhi laga sakte ho (har 15 minute par, jo due ho wo chal jayega).
+- `scheduler_interval` (default 20s) batata hai due routines kitni der mein check hon.
+- Ek hi waqt par do jagah se chalne ka khatra nahi: `RoutineStore` file ka mtime dekhta hai,
+  is liye window khuli ho aur tum CLI se routine add karo to scheduler ko bhi dikh jata hai.
 
 ## Ek jumle mein kai kaam (Phase 6)
 Brain `plan()` deta hai — tarteeb se chalne wale actions. Jumla `aur` / `phir` /
@@ -129,12 +159,12 @@ jarvis> process_stop web
 jarvis> git_status path=E:\Tajir
 ```
 
-## Tools (Phase 1 + 2 + 5)
+## Tools (Phase 1 + 2 + 5 + 9)
 | Risk | Tools |
 |---|---|
-| safe | echo, read_file, list_dir, search_in_files, process_status, process_logs, git_status, git_diff, system_info, open_url, open_folder, clipboard_get, project_list, project_scan, project_health, project_open, **remember, recall, history, memory_stats** |
-| medium | run_command, write_file, edit_file, restore_backup, process_start, process_stop, git_commit, open_app, clipboard_set, screenshot, project_add, project_start, project_stop, **forget** |
-| dangerous | delete_file, git_push, project_remove (aur run_command/process_start agar command mein push/install/rm/deploy wagera ho) |
+| safe | echo, read_file, list_dir, search_in_files, process_status, process_logs, git_status, git_diff, system_info, open_url, open_folder, clipboard_get, project_list, project_scan, project_health, project_open, remember, recall, history, memory_stats, **routine_list** |
+| medium | run_command, write_file, edit_file, restore_backup, process_start, process_stop, git_commit, open_app, clipboard_set, screenshot, project_add, project_start, project_stop, forget, **routine_add, routine_run** |
+| dangerous | delete_file, git_push, project_remove, **routine_remove** (aur run_command/process_start agar command mein push/install/rm/deploy wagera ho) |
 
 ## Safety (shuru se built-in)
 - **Sandbox:** write/commands sirf `config.json` ke `allowed_paths` ke andar. **Apne project folders yahan add karo:**
@@ -169,11 +199,11 @@ RuleBrain mein naya pattern: `brain/rule_brain.py` ke `RULES` list mein `(regex,
 
 ## Structure
 ```
-core/    models, config, logger, registry, executor, projects (2), memory (5), planner (6)
+core/    models, config, logger, registry, executor, projects (2), memory (5), planner (6), routines (9)
 brain/   base.py, direct_brain.py, rule_brain.py, llm_brain.py, buddy_gate.py
-tools/   shell, files, process, git, system, projects, memory, chat, dummy
+tools/   shell, files, process, git, system, projects, memory, chat, routines, dummy
 safety/  policy.py
-projects/ projects.json   memory/ (state + buddy.db)   voice/   ui/   plugins/   tests/
+projects/ projects.json   memory/ (state + buddy.db + routines.json)   voice/   ui/   plugins/   tests/
 ```
 
 ## Config (config.json)
@@ -185,10 +215,12 @@ projects/ projects.json   memory/ (state + buddy.db)   voice/   ui/   plugins/  
 | `process_start_grace` | process_start kitni der dekhe ke bacha zinda hai (default 2.0s) |
 | `memory_enabled` | Phase 5 yaaddasht on/off |
 | `memory_db` | SQLite file (default `memory/buddy.db`) |
+| `routines_file` | routines ki jagah (default `memory/routines.json`) |
+| `scheduler_interval` | due routines kitni der mein check hon (default 20s) |
 | `brain` | `direct` / `rule` / `llm` / `hybrid` |
 | `llm` | host, model, timeout, num_ctx (Phase 8) |
 | `confirm_medium` | medium risk par bhi poocho |
 
 ## Agla kaam
-Phase 4/7 (voice: behtar wake word, local STT), Phase 9 (routines: "har roz 9 baje
-projects health check" jaisa schedule, memory ke saath).
+Phase 4/7 — voice (behtar wake word, local STT). Ye is machine pe verify nahi ho sakta
+kyunki mic chahiye: `python main.py --console` chala ke "buddy" bol ke dekho.

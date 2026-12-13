@@ -207,6 +207,11 @@ class BuddyApp:
         recap = self.service.recap(3)
         if recap:
             self._write("Pichhli dafa: " + " | ".join(recap))
+        from core.routines import RoutineStore
+
+        active = [r for r in RoutineStore().all() if r.enabled]
+        if active:
+            self._write(f"Routines: {len(active)} active — 'routines dikhao' se list.")
         if err:
             self._write("Mic: " + err)
 
@@ -248,6 +253,8 @@ class BuddyApp:
         if self.service.listening:
             for payload in self.service.drain_mic():
                 self._on_mic(payload)
+            for line in self.service.drain_routines():
+                self._write(line)
         try:
             self.root.after(120, self._poll)
         except tk.TclError:

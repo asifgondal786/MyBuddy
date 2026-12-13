@@ -29,6 +29,8 @@ DEFAULTS: dict[str, Any] = {
     "backup_dir": "backups",
     "memory_enabled": True,       # Phase 5: facts + history (SQLite)
     "memory_db": "memory/buddy.db",
+    "routines_file": "memory/routines.json",   # Phase 9
+    "scheduler_interval": 20,     # seconds: due routines kitni der mein check hon
 }
 
 
