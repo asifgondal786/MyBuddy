@@ -29,8 +29,9 @@ class BuddyApp:
         self.service = BuddyService()
         self.root = tk.Tk()
         self.root.title("Buddy")
-        self.root.geometry("480x700")
-        self.root.minsize(420, 560)
+        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        self.root.geometry(f"{min(1180, max(940, sw - 60))}x{min(760, max(560, sh - 90))}")
+        self.root.minsize(900, 540)
         self.root.configure(bg=BG)
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self._ui_q: queue.Queue = queue.Queue()
@@ -85,81 +86,61 @@ class BuddyApp:
     def _build_main(self) -> None:
         f = self.main
         head = tk.Frame(f, bg=BG)
-        head.pack(fill="x", padx=20, pady=(18, 0))
-        tk.Label(head, text="BUDDY", bg=BG, fg=AMBER, font=("Segoe UI", 20, "bold")).pack(side="left")
-        tk.Label(head, text="local PC", bg=BG, fg=MUTED, font=("Segoe UI", 10)).pack(side="left", padx=(8, 0), pady=(8, 0))
-        self.status_label = tk.Label(
-            f, textvariable=self.status_var, bg=BG, fg=FG, font=("Segoe UI", 16, "bold"), anchor="w"
-        )
-        self.status_label.pack(fill="x", padx=20, pady=(12, 0))
-        tk.Label(
-            f, text="BUDDY kehte hi kaam shuru. Us se pehle standby.",
-            bg=BG, fg=MUTED, font=("Segoe UI", 10), anchor="w",
-        ).pack(fill="x", padx=20, pady=(2, 2))
-        self.hint_label = tk.Label(
-            f, text=self._hint_text(), bg=BG, fg=MUTED, font=("Segoe UI", 9), anchor="w",
-        )
-        self.hint_label.pack(fill="x", padx=20, pady=(0, 10))
+        head.pack(fill="x", padx=16, pady=(10, 0))
+        tk.Label(head, text="BUDDY", bg=BG, fg=AMBER, font=("Segoe UI", 18, "bold")).pack(side="left")
+        tk.Label(head, text="local PC", bg=BG, fg=MUTED, font=("Segoe UI", 9)).pack(
+            side="left", padx=(8, 0), pady=(6, 0))
+        self.status_label = tk.Label(head, textvariable=self.status_var, bg=BG, fg=FG,
+                                     font=("Segoe UI", 11, "bold"))
+        self.status_label.pack(side="right", pady=(4, 0))
 
-        row = tk.Frame(f, bg=BG)
-        row.pack(fill="x", padx=20)
-        self.on_btn = tk.Button(
-            row, text="On", command=self.turn_on, bg=GREEN, fg="white",
-            activebackground=GREEN, activeforeground="white", relief="flat",
-            font=("Segoe UI", 12, "bold"), padx=18, pady=8, cursor="hand2",
-        )
-        self.on_btn.pack(side="left")
-        self.off_btn = tk.Button(
-            row, text="Off", command=self.turn_off, bg=RED, fg="white",
-            activebackground=RED, activeforeground="white", relief="flat",
-            font=("Segoe UI", 12, "bold"), padx=18, pady=8, cursor="hand2",
-        )
-        self.off_btn.pack(side="left", padx=(8, 0))
-        tk.Button(
-            row, text="Lock", command=self.lock_again, bg=CARD, fg=FG,
-            activebackground=CARD, activeforeground=FG, relief="flat",
-            font=("Segoe UI", 11), padx=14, pady=8, cursor="hand2",
-        ).pack(side="right")
+        self.hint_label = tk.Label(f, text=self._hint_text(), bg=BG, fg=MUTED,
+                                   font=("Segoe UI", 9), anchor="w")
+        self.hint_label.pack(fill="x", padx=16, pady=(0, 4))
 
-        tk.Checkbutton(
-            f, text="Windows start hote hi ye window kholo",
-            variable=self.startup_var, command=self._toggle_startup,
-            bg=BG, fg=FG, selectcolor=CARD, activebackground=BG, activeforeground=FG,
-            font=("Segoe UI", 10),
-        ).pack(anchor="w", padx=18, pady=(12, 4))
+        from ui.panel import Panel
+
+        self.panel = Panel(self)
+        self.panel.pack(fill="both", expand=True, padx=10)
 
         self.log = tk.Text(
             f, bg=CARD, fg=FG, insertbackground=FG, relief="flat",
-            font=("Consolas", 10), wrap="word", height=16, padx=10, pady=10,
+            font=("Consolas", 9), wrap="word", height=3, padx=10, pady=4,
         )
-        self.log.pack(fill="both", expand=True, padx=20, pady=(4, 8))
+        self.log.pack(fill="x", padx=16, pady=(6, 4))
         self.log.configure(state="disabled")
 
         type_row = tk.Frame(f, bg=BG)
-        type_row.pack(fill="x", padx=20, pady=(0, 8))
+        type_row.pack(fill="x", padx=16, pady=(0, 6))
         self.typed = tk.Entry(
             type_row, bg=ENTRY, fg=FG, insertbackground=FG, relief="flat", font=("Segoe UI", 11)
         )
-        self.typed.pack(side="left", fill="x", expand=True, ipady=6)
+        self.typed.pack(side="left", fill="x", expand=True, ipady=5)
         self.typed.bind("<Return>", lambda _e: self._send_typed())
         tk.Button(
             type_row, text="Send", command=self._send_typed, bg=AMBER, fg="#1a1a1a",
             activebackground=AMBER, relief="flat", font=("Segoe UI", 10, "bold"),
-            padx=12, pady=6, cursor="hand2",
+            padx=12, pady=4, cursor="hand2",
         ).pack(side="left", padx=(8, 0))
 
         foot = tk.Frame(f, bg=BG)
-        foot.pack(fill="x", padx=20, pady=(0, 16))
-        tk.Button(
-            foot, text="Password badlo", command=self.change_password, bg=CARD, fg=FG,
-            activebackground=CARD, activeforeground=FG, relief="flat", font=("Segoe UI", 10),
-            padx=10, pady=6, cursor="hand2",
+        foot.pack(fill="x", padx=16, pady=(0, 10))
+        tk.Checkbutton(
+            foot, text="Windows start hote hi kholo", variable=self.startup_var,
+            command=self._toggle_startup, bg=BG, fg=MUTED, selectcolor=CARD,
+            activebackground=BG, activeforeground=FG, font=("Segoe UI", 9),
+            highlightthickness=0,
         ).pack(side="left")
         tk.Button(
-            foot, text="Quit", command=self.quit, bg=CARD, fg=FG,
-            activebackground=CARD, activeforeground=FG, relief="flat", font=("Segoe UI", 10),
-            padx=10, pady=6, cursor="hand2",
+            foot, text="Password badlo", command=self.change_password, bg=CARD, fg=FG,
+            activebackground=CARD, activeforeground=FG, relief="flat", font=("Segoe UI", 9),
+            padx=10, pady=4, cursor="hand2",
         ).pack(side="right")
+        tk.Button(
+            foot, text="Quit", command=self.quit, bg=CARD, fg=FG,
+            activebackground=CARD, activeforeground=FG, relief="flat", font=("Segoe UI", 9),
+            padx=10, pady=4, cursor="hand2",
+        ).pack(side="right", padx=(0, 8))
 
     def _show_lock(self, setup: bool) -> None:
         self._setup = setup
@@ -417,6 +398,9 @@ class BuddyApp:
 
     def _refresh_status(self) -> None:
         self.status_var.set(self.service.status())
+        panel = getattr(self, "panel", None)
+        if panel is not None:
+            panel.update_status()
 
     def _write(self, text: str) -> None:
         text = text.strip()

@@ -1,15 +1,34 @@
-# JARVIS: Phase 0-11
+# JARVIS: Phase 0-12
 
 Brain swappable hai, hands (tools) ready hain, yaaddasht hai, local LLM hai, ek jumle
 mein kai kaam chalte hain, waqt wale kaam (routines) hain, tray + global hotkey hai,
-aur ab mic test + apps control bhi.
+mic test + apps control hai, aur ab **control panel** — saare features ek window se.
 Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
+
+## Sab se aasan shuru: Buddy.bat par double-click
+`Buddy.bat` khud aisa Python dhoond leta hai jisme tkinter ho, phir window (bina
+terminal) khol deta hai. Terminal wala raasta chahiye to `run.bat --doctor`.
+Control panel ke 7 tabs:
+
+| Tab | Kya karta hai |
+|---|---|
+| **Home** | On / Off / Lock, pichhli dafa ka recap, har tab ka shortcut |
+| **Tools** | 48 tools — list se chuno, form bharo, **Chalao** (safety + confirm wahi) |
+| **Projects** | registry, Start / Stop / Open folder / Health (sab) |
+| **Routines** | list, "Abhi chalao", "Hatao", naya routine (roz ka waqt ya har X minute) |
+| **Memory** | facts + history, nayi yaad, "Bhool jao" |
+| **Voice** | **Mic test shuru** (jo suna + jo samjha, kuch chalta nahi), Doctor |
+| **Settings** | hotkey, allowed paths, allow titles, brain, tray, auto_allow — save |
+
+Neeche hamesha: **Activity** (3 lines), type karne ki jagah (Enter = chalao), aur
+`Quit` / `Password badlo`.
 
 ## Sab se pehle: mic theek hai ya nahi
 ```
 python main.py --doctor      # poora setup: python, tkinter, brain, memory, tray, mic, engine
 python main.py --mic         # bolo — jo suna aur jo samjha, dono dikhata hai
 ```
+Ya seedha window se: **Voice** tab > **Mic test shuru** — wahi output, wahi preview.
 `--mic` kuch **chalata nahi**, sirf dikhata hai:
 ```
   [wake] sun raha hoon...
@@ -27,15 +46,18 @@ Buddy cloud pe nahi chalta. Vercel ya Supabase ki zaroorat nahi.
 Standby pe rehta hai, aur sirf tab kaam karta hai jab tum **BUDDY** kehte (ya likhte) ho.
 
 ```
-cd E:\MYBuddy
-python main.py                 # window: password, On/Off, tray, hotkey
+Buddy.bat                      # double-click: seedha control panel (koi terminal nahi)
+run.bat                        # console se: same window, args pass hote hain
+run.bat --doctor               # setup check
+python main.py                 # window (agar python mein tkinter ho)
 python main.py --console       # terminal standby (mic + type)
 python main.py --mic           # mic test (kuch chalta nahi, sirf dikhata hai)
-python main.py --doctor        # setup check
 python main.py --due           # jo routines due hain, chala kar bahar
 python main.py echo salam      # ek command seedha
-run.bat
 ```
+
+`Buddy.bat` / `run.bat` khud `py -3.11`, `py -3.14`, `py`, `python` — jo bhi tkinter
+ke saath mile, chun lete hain (isi liye `python` ka version farq na pade).
 
 Pehli dafa window password mangti hai. Unlock ke baad mic On hota hai.
 **On** / **Off** se sunna band ya chalu karo. **Lock** se password wapas lagta hai.
@@ -43,7 +65,7 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (184 tests)
+Tests: `python -m unittest discover -s tests -t .`  (198 tests)
 
 ## Apps control + Allow dialogs (Phase 11)
 Buddy tumhari khuli apps dekhta hai, kisi ko saamne laata hai, aur usme keys bhej sakta hai.
@@ -268,7 +290,8 @@ core/    models, config, logger, registry, executor, projects (2), memory (5), p
 brain/   base.py, direct_brain.py, rule_brain.py, llm_brain.py, buddy_gate.py
 tools/   shell, files, process, git, system, projects, memory, chat, routines, windows, dummy
 safety/  policy.py
-ui/      window, cli, service, buddy, auth, startup, tray (10), hotkey (10), icon (10), doctor (11)
+ui/      window, panel (12), cli, service, buddy, auth, startup, tray (10), hotkey (10),
+         icon (10), doctor (11)
 voice/   ear.ps1 (Windows Speech), local_ear.py
 projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)   plugins/   tests/
 ```
@@ -299,3 +322,5 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)
   "body") aur confidence ke hisab se shor ko chhorna.
 - **App profiles**: `apps.json` — "vscode" ka matlab `Code.exe` + uska folder, taake
   "vscode kholo" theek jagah se khule aur "vscode pe jao" sahi window pakre.
+- **Panel**: Tools tab mein "Aakhri 5" (recent commands) aur routines ka "Edit" —
+  abhi naya routine banane ke liye purana hata kar dobara add karna parta hai.

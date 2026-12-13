@@ -56,6 +56,12 @@ class Config:
     def set(self, key: str, value: Any) -> None:
         self._d[key] = value
 
+    def save(self, path: str | Path | None = None) -> Path:
+        """config.json par likho (Settings tab isi ko use karta hai)."""
+        p = Path(path) if path else ROOT / "config.json"
+        p.write_text(json.dumps(self._d, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        return p
+
     # ---------- paths ----------
     def _dir(self, key: str) -> Path:
         p = Path(self._d[key])

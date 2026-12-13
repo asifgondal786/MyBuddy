@@ -1,6 +1,10 @@
 """Buddy entry point. Local PC only — ek hi command, sab kuch yahan se.
 
-  python main.py                      -> window (password, On/Off, tray, hotkey)
+Window (default) ek control panel hai: Home, Tools, Projects, Routines, Memory,
+Voice, Settings — 48 tools form se chalte hain, terminal ki zaroorat nahi.
+Desktop se kholna ho to "Buddy.bat" par double-click karo.
+
+  python main.py                      -> control panel (password, On/Off, tray, hotkey)
   python main.py --console            -> terminal standby (mic + type)
   python main.py --mic                -> mic test: bolo, jo samjha wo dikhata hai
   python main.py --doctor             -> poora setup check (mic, brain, tray, memory)
@@ -39,7 +43,12 @@ def open_window() -> int:
     try:
         from ui.window import BuddyApp
     except ImportError as e:  # tkinter na ho to terminal se kaam chalao
-        print(f"Window nahi khul sakti ({e}). Terminal standby shuru kar raha hoon.")
+        import sys as _sys
+
+        print(f"Window nahi khul sakti ({e}).")
+        print(f"Ye Python tkinter ke bagair hai: {_sys.executable}")
+        print("Tkinter wala Python try karo — jaise:  py -3.11 main.py")
+        print("Abhi terminal standby shuru kar raha hoon.\n")
         session()
         return 0
     BuddyApp().run()

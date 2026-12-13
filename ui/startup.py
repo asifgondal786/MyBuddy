@@ -62,9 +62,12 @@ def set_startup(enabled: bool) -> str | None:
 
 def ensure_startup_default() -> str | None:
     """Pehli dafa shortcut banao. User ne off kiya ho to dobara mat banao."""
-    if _OFF.exists() or shortcut_path().exists():
-        return None
-    return set_startup(True)
+    try:
+        if _OFF.exists() or shortcut_path().exists():
+            return None
+        return set_startup(True)
+    except OSError as e:  # powershell na mile to window phir bhi khule
+        return f"Startup shortcut nahi bana: {e}"
 
 
 def _ps(path: Path | str) -> str:
