@@ -7,6 +7,7 @@ Sab kuch local `memory/buddy.db` mein. sqlite3 stdlib hai, koi package nahi.
 """
 from __future__ import annotations
 
+import atexit
 import json
 import os
 import re
@@ -207,3 +208,14 @@ def safe_memory() -> Memory | None:
         return memory()
     except Exception:
         return None
+
+
+@atexit.register
+def _close_all() -> None:
+    """Process band hone par connections saaf band karo (warna warning aati hai)."""
+    for m in list(_CACHE.values()):
+        try:
+            m.close()
+        except Exception:
+            pass
+    _CACHE.clear()

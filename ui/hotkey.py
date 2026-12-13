@@ -5,6 +5,8 @@ ho, ya focus kisi aur app par ho — "Ctrl+Alt+B" dabate hi callback chalta hai.
 
 Har hotkey apne thread mein rehta hai kyunki Windows hotkey ka message usi thread
 ke queue mein aata hai jisne register kiya ho.
+
+Key naam (parse/pretty) core/keys.py mein hain — send_keys bhi wahi use karta hai.
 """
 from __future__ import annotations
 
@@ -19,72 +21,13 @@ log = logging.getLogger("jarvis.hotkey")
 WM_HOTKEY = 0x0312
 WM_QUIT = 0x0012
 
-MOD_ALT = 0x0001
-MOD_CONTROL = 0x0002
-MOD_SHIFT = 0x0004
-MOD_WIN = 0x0008
-MOD_NOREPEAT = 0x4000
+from core.keys import MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, MOD_WIN
+from core.keys import parse, pretty, vk
 
-_NAMED = {
-    "space": 0x20, "tab": 0x09, "enter": 0x0D, "return": 0x0D,
-    "esc": 0x1B, "escape": 0x1B, "insert": 0x2D, "delete": 0x2E,
-    "home": 0x24, "end": 0x23, "pageup": 0x21, "pagedown": 0x22,
-    "left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28,
-    "`": 0xC0, "-": 0xBD, "=": 0xBB, "[": 0xDB, "]": 0xDD, "\\": 0xDC,
-    ";": 0xBA, "'": 0xDE, ",": 0xBC, ".": 0xBE, "/": 0xBF,
-}
-
-
-def _vk(key: str) -> int:
-    if len(key) == 1 and key.isalnum():
-        return ord(key.upper())
-    if key in _NAMED:
-        return _NAMED[key]
-    if key.startswith("f") and key[1:].isdigit() and 1 <= int(key[1:]) <= 24:
-        return 0x70 + int(key[1:]) - 1
-    raise ValueError(f"Key samajh nahi aya: {key!r}")
-
-
-def parse(spec: str) -> tuple[int, int]:
-    """'ctrl+alt+b' -> (modifiers, virtual key). Khali spec -> (0, 0) = band."""
-    spec = (spec or "").strip().lower()
-    if not spec:
-        return 0, 0
-    mods = 0
-    key = ""
-    for part in spec.replace(" ", "").split("+"):
-        if not part:
-            raise ValueError(f"Hotkey ghalat hai: {spec!r}")
-        if part in ("ctrl", "control"):
-            mods |= MOD_CONTROL
-        elif part == "alt":
-            mods |= MOD_ALT
-        elif part == "shift":
-            mods |= MOD_SHIFT
-        elif part in ("win", "windows", "super"):
-            mods |= MOD_WIN
-        elif key:
-            raise ValueError(f"Hotkey mein ek hi asli key ho sakti hai: {spec!r}")
-        else:
-            key = part
-    if not key:
-        raise ValueError("Hotkey mein ek asli key chahiye, jaise ctrl+alt+b")
-    return mods, _vk(key)
-
-
-def pretty(spec: str) -> str:
-    """'ctrl+alt+b' -> 'Ctrl+Alt+B' (status line ke liye)."""
-    mods = {"ctrl": "Ctrl", "control": "Ctrl", "alt": "Alt", "shift": "Shift",
-            "win": "Win", "windows": "Win", "super": "Win"}
-    names = {"esc": "Esc", "escape": "Esc", "enter": "Enter", "return": "Enter",
-             "pageup": "PgUp", "pagedown": "PgDn", "space": "Space", "tab": "Tab"}
-    bits = []
-    for part in (spec or "").replace(" ", "").split("+"):
-        if not part:
-            continue
-        low = part.lower()
-        bits.append(mods.get(low) or names.get(low) or part.upper())
-    return "+".join(bits)
+__all__ = [
+    "MOD_ALT", "MOD_CONTROL", "MOD_NOREPEAT", "MOD_SHIFT", "MOD_WIN",
+    "Hotkey", "parse", "pretty", "vk",
+]
 
 
 class Hotkey:

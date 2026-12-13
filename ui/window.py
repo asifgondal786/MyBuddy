@@ -12,6 +12,7 @@ from ui.hotkey import Hotkey, pretty as hotkey_pretty
 from ui.service import BuddyService
 from ui.startup import ensure_startup_default, set_startup, startup_enabled
 from ui.tray import Tray
+from voice.local_ear import split_heard
 
 BG = "#161616"
 CARD = "#222222"
@@ -375,8 +376,10 @@ class BuddyApp:
             return
         if not payload.startswith("HEARD "):
             return
-        text = payload[6:]
-        self._write("Suna: " + text)
+        conf, text = split_heard(payload)
+        if not text:
+            return
+        self._write("Suna: " + text + (f"   [shak {conf:.2f}]" if 0 <= conf < 0.5 else ""))
         for line in self.service.handle_text(text, src="mic", confirm=self._confirm):
             self._write(line)
         self.service.poke_mode()

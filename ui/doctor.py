@@ -1,0 +1,268 @@
+"""Self-check aur mic test — "mic aa raha hai ya nahi" ka seedha jawab.
+
+  python main.py --mic      mic sun ke jo samjhe wo dikhata hai (kuch chalta nahi)
+  python main.py --doctor   poora setup check: python, tkinter, brain, memory, routines,
+                            tray, hotkey, mic, speech engine
+"""
+from __future__ import annotations
+
+import ctypes
+import os
+import socket
+import sys
+import time
+from ctypes import wintypes
+
+from core.config import cfg
+
+
+# ---------- audio devices (Win32 waveIn, koi package nahi) ----------
+class WAVEINCAPSW(ctypes.Structure):
+    _fields_ = [
+        ("wMid", wintypes.WORD), ("wPid", wintypes.WORD),
+        ("vDriverVersion", wintypes.UINT), ("szPname", wintypes.WCHAR * 32),
+        ("dwFormats", wintypes.DWORD), ("wChannels", wintypes.WORD),
+        ("wReserved1", wintypes.WORD),
+    ]
+
+
+def input_devices() -> list[tuple[str, int]]:
+    if os.name != "nt":
+        return []
+    try:
+        winmm = ctypes.WinDLL("winmm")
+        n = winmm.waveInGetNumDevs()
+    except OSError:
+        return []
+    out = []
+    for i in range(n):
+        caps = WAVEINCAPSW()
+        if winmm.waveInGetDevCapsW(i, ctypes.byref(caps), ctypes.sizeof(caps)) == 0:
+            out.append((caps.szPname.strip(), caps.wChannels))
+    return out
+
+
+def _engine_info(ear) -> str:
+    try:
+        line = ear.command("INFO", timeout=10)
+    except Exception:
+        return ""
+    if not line.startswith("INFO "):
+        return ""
+    culture, _, name = line[5:].partition("|")
+    return f"{culture} ({name})" if name else culture
+
+
+def _print_devices() -> bool:
+    devices = input_devices()
+    if not devices:
+        print("  [x] Koi microphone nahi mila.")
+        print("      Windows Settings > Privacy & security > Microphone dekho,")
+        print("      aur mic jack/USB theek se laga hai ya nahi.")
+        return False
+    print(f"  [ok]  {'input devices':<26}{len(devices)} mile")
+    for i, (name, ch) in enumerate(devices):
+        print(f"          {i}. {name}  ({ch} channel)")
+    return True
+
+
+# ---------- mic test ----------
+def mic_test() -> int:
+    from voice.local_ear import LocalEar, split_heard
+
+    print("Buddy — mic test (sab kuch isi PC pe, cloud nahi)\n")
+    if not _print_devices():
+        return 1
+
+    ear = LocalEar()
+    ok, err = ear.start()
+    if not ok:
+        print(f"\n  [x] Speech engine start nahi hua: {err}")
+        print("      Windows Settings > Time & language > Speech > Speech language")
+        print("      (English) install karo, phir dobara chalao.")
+        return 1
+    print(f"  [ok] Speech engine: {_engine_info(ear) or 'chal raha hai'}")
+    print("\n  Ab bolo. Pehle 'buddy', phir jo kaam bolo (jaise 'projects dikhao').")
+    print("  Band karna ho to Ctrl+C.\n")
+
+    mode = "WAKE"
+    heard = 0
+    try:
+        while True:
+            label = "wake" if mode == "WAKE" else "kaam"
+            print(f"  [{label}] sun raha hoon...", end="", flush=True)
+            payload = ear.command("WAKE" if mode == "WAKE" else "TASK", timeout=40)
+            print("\r" + " " * 60 + "\r", end="")
+
+            if payload.startswith("ERR"):
+                print(f"  [x] {payload.removeprefix('ERR ').strip()}")
+                return 1
+            if payload == "TIMEOUT":
+                print(f"  [{label}] kuch sunai nahi diya — thora zor se, mic ke qareeb.")
+                continue
+
+            conf, text = split_heard(payload)
+            if not text:
+                continue
+            heard += 1
+            conf_txt = f"  (yaqeen {conf:.2f})" if conf >= 0 else ""
+            print(f"  [{label}] suna: \"{text}\"{conf_txt}")
+
+            if mode == "WAKE":
+                low = text.lower()
+                if "buddy" in low or "badi" in low or "body" in low:
+                    print("  [wake] theek hai — ab kaam bolo (jaise 'projects dikhao')")
+                    mode = "TASK"
+                else:
+                    print("          wake word nahi mila — 'buddy' kehna hai.")
+                continue
+
+            _preview(text)
+            mode = "WAKE"
+    except KeyboardInterrupt:
+        print()
+    finally:
+        ear.close()
+
+    if not heard:
+        print("\n  Mic se kuch nahi aaya. Check karo:")
+        print("   - Windows Settings > Privacy & security > Microphone > app access ON")
+        print("   - Mic mute to nahi (keyboard par mic key / headset switch)")
+        print("   - Input device sahi select hai (Settings > System > Sound)")
+        return 1
+    print(f"\n  {heard} dafa awaaz pakri — mic theek hai.")
+    return 0
+
+
+def _preview(text: str) -> None:
+    """Jo suna, uska plan dikhao — chalayo mat (sirf test hai)."""
+    from brain import make_brain
+
+    try:
+        actions = make_brain().plan(text)
+    except Exception as e:
+        print(f"          brain fail: {type(e).__name__}: {e}")
+        return
+    if not actions:
+        print("          samajh nahi aya (window mein bhi yahi hoga)")
+        return
+    for i, a in enumerate(actions, 1):
+        args = ", ".join(f"{k}={v}" for k, v in a.args.items())
+        print(f"          -> {a.tool}({args})" if args else f"          -> {a.tool}")
+        if i > 4:
+            break
+    if len(actions) > 1:
+        print(f"          ({len(actions)} steps — window mein tarteeb se chalte hain)")
+
+
+# ---------- doctor ----------
+def _line(ok: bool | None, label: str, detail: str = "") -> None:
+    mark = "[ok]  " if ok else ("[!]   " if ok is None else "[x]   ")
+    print(f"  {mark}{label:<26}{detail}")
+
+
+def doctor() -> int:
+    print("Buddy — setup check\n")
+    problems = 0
+
+    print("Python")
+    _line(sys.version_info >= (3, 10), "version", sys.version.split()[0])
+    if sys.version_info < (3, 10):
+        problems += 1
+    try:
+        import tkinter  # noqa: F401
+
+        _line(True, "tkinter (window)", "mojood")
+    except ImportError:
+        _line(None, "tkinter (window)", "nahi — sirf --console chalega")
+
+    print("\nBrain")
+    kind = str(cfg.get("brain", "rule"))
+    _line(True, "brain", kind)
+    if kind in ("llm", "hybrid"):
+        llm = cfg.get("llm") or {}
+        host = str(llm.get("host", "http://127.0.0.1:11434"))
+        model = str(llm.get("model", "?"))
+        hostname, port = _split_host(host)
+        up = _port_open(hostname, port)
+        # Band ho to bhi Buddy chalta hai (rules se) — is liye warn, error nahi.
+        _line(True if up else None, "ollama",
+              f"{host} ({model})" + ("" if up else " — band hai, rules se chalega"))
+
+    print("\nState")
+    try:
+        from core.memory import safe_memory
+
+        mem = safe_memory()
+        stats = mem.stats() if mem else {}
+        _line(bool(mem), "memory db", f"{stats.get('facts', 0)} facts, "
+              f"{stats.get('history', 0)} history" if mem else "off")
+    except Exception as e:
+        _line(False, "memory db", f"{type(e).__name__}: {e}")
+        problems += 1
+
+    try:
+        from core.projects import ProjectRegistry
+
+        _line(True, "projects", f"{len(ProjectRegistry().all())} registry mein")
+    except Exception as e:
+        _line(False, "projects", str(e))
+        problems += 1
+
+    try:
+        from core.routines import RoutineStore, fmt_next
+
+        items = RoutineStore().all()
+        nxt = min((r.next_run() for r in items), default=0)
+        _line(True, "routines", f"{len(items)}" + (f", agla {fmt_next(nxt)}" if items else ""))
+    except Exception as e:
+        _line(False, "routines", str(e))
+        problems += 1
+
+    print("\nWindow")
+    _line(True, "tray", "on" if cfg.get("tray") else "off")
+    spec = str(cfg.get("hotkey") or "")
+    if spec and os.name == "nt":
+        from ui.hotkey import Hotkey, pretty
+
+        hk = Hotkey(spec)
+        err = hk.start()
+        hk.stop()
+        _line(not err, "hotkey", pretty(spec) + ("" if not err else f" — {err}"))
+    else:
+        _line(None, "hotkey", "band")
+
+    print("\nVoice")
+    if not _print_devices():
+        problems += 1
+    from voice.local_ear import LocalEar
+
+    ear = LocalEar()
+    ok, err = ear.start()
+    if ok:
+        _line(True, "speech engine", _engine_info(ear) or "chal raha hai")
+        ear.close()
+    else:
+        _line(False, "speech engine", err)
+        problems += 1
+
+    print()
+    if problems:
+        print(f"{problems} cheez theek karni hai — upar dekh lo.")
+    else:
+        print("Sab theek. `python main.py` chalao aur 'buddy' bolo.")
+    return 0 if not problems else 1
+
+
+def _split_host(url: str) -> tuple[str, int]:
+    rest = url.split("://", 1)[-1].rstrip("/")
+    host, _, port = rest.partition(":")
+    return host or "127.0.0.1", int(port or 80)
+
+
+def _port_open(host: str, port: int, timeout: float = 0.4) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False

@@ -1,8 +1,26 @@
-# JARVIS: Phase 0-10
+# JARVIS: Phase 0-11
 
 Brain swappable hai, hands (tools) ready hain, yaaddasht hai, local LLM hai, ek jumle
-mein kai kaam chalte hain, waqt wale kaam (routines) hain, aur ab tray + global hotkey bhi.
+mein kai kaam chalte hain, waqt wale kaam (routines) hain, tray + global hotkey hai,
+aur ab mic test + apps control bhi.
 Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
+
+## Sab se pehle: mic theek hai ya nahi
+```
+python main.py --doctor      # poora setup: python, tkinter, brain, memory, tray, mic, engine
+python main.py --mic         # bolo — jo suna aur jo samjha, dono dikhata hai
+```
+`--mic` kuch **chalata nahi**, sirf dikhata hai:
+```
+  [wake] sun raha hoon...
+  [wake] suna: "buddy"  (yaqeen 0.93)
+  [wake] theek hai — ab kaam bolo (jaise 'projects dikhao')
+  [kaam] suna: "projects dikhao"  (yaqeen 0.71)
+          -> project_list
+```
+Agar `[x] Koi microphone nahi mila` aaye to Windows Settings > Privacy & security >
+Microphone dekho. Agar engine na chale to Settings > Time & language > Speech mein
+English speech install karo.
 
 ## Chalane ka tareeqa (Windows, local PC)
 Buddy cloud pe nahi chalta. Vercel ya Supabase ki zaroorat nahi.
@@ -10,8 +28,10 @@ Standby pe rehta hai, aur sirf tab kaam karta hai jab tum **BUDDY** kehte (ya li
 
 ```
 cd E:\MYBuddy
-python main.py                 # window: password, On/Off, startup
-python main.py --console       # terminal standby
+python main.py                 # window: password, On/Off, tray, hotkey
+python main.py --console       # terminal standby (mic + type)
+python main.py --mic           # mic test (kuch chalta nahi, sirf dikhata hai)
+python main.py --doctor        # setup check
 python main.py --due           # jo routines due hain, chala kar bahar
 python main.py echo salam      # ek command seedha
 run.bat
@@ -23,7 +43,34 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (166 tests)
+Tests: `python -m unittest discover -s tests -t .`  (184 tests)
+
+## Apps control + Allow dialogs (Phase 11)
+Buddy tumhari khuli apps dekhta hai, kisi ko saamne laata hai, aur usme keys bhej sakta hai.
+```
+jarvis> windows dikhao                  # kaunsi windows khuli hain (title, app, PID)
+jarvis> vscode pe jao                   # us window ko saamne lao
+jarvis> chrome focus karo
+jarvis> enter dabao                     # jo window saamne hai, usme Enter
+jarvis> allow kar do                    # Allow/Permission dialog dhoond kar haan
+jarvis> window band karo notepad
+```
+`allow kar do` sab se upar wali window dhoondta hai jiska title allow/permission jaisa ho,
+usay saamne laata hai, aur `Enter` bhej deta hai. Dialog na mile to bata deta hai ke abhi
+saamne kya hai.
+
+**Khud-ba-khud (opt-in).** `"auto_allow": true` karne par ek thread har 1.5 second dekhta hai
+ke koi nayi allow window aayi; aayi to ek dafa haan kar deta hai (har window par sirf ek dafa).
+```json
+"auto_allow": true,
+"allow_titles": ["allow", "permission", "approve", "copilot"],
+"allow_keys": "enter",
+"allow_interval": 1.5
+```
+- **Default band hai** — permission dialogs aksar install/delete/access ke liye hote hain,
+  bina dekhe haan kehna theek nahi. `allow_titles` se tay karo kis title par haan ho.
+- Jo kiya, wo history/audit mein jata hai aur window ke log mein dikhta hai.
+- `window_close` dangerous hai (app se "save karna hai?" poochh sakta hai), baqi medium.
 
 ## Tray + global hotkey (Phase 10)
 Window **band karne se Buddy band nahi hota** — tray mein chala jata hai. Wapas laane ke
@@ -216,12 +263,14 @@ RuleBrain mein naya pattern: `brain/rule_brain.py` ke `RULES` list mein `(regex,
 
 ## Structure
 ```
-core/    models, config, logger, registry, executor, projects (2), memory (5), planner (6), routines (9)
+core/    models, config, logger, registry, executor, projects (2), memory (5), planner (6),
+         routines (9), keys (10), win32 (11), allower (11)
 brain/   base.py, direct_brain.py, rule_brain.py, llm_brain.py, buddy_gate.py
-tools/   shell, files, process, git, system, projects, memory, chat, routines, dummy
+tools/   shell, files, process, git, system, projects, memory, chat, routines, windows, dummy
 safety/  policy.py
-ui/      window, cli, service, buddy, auth, startup, tray (10), hotkey (10), icon (10)
-projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)   voice/   plugins/   tests/
+ui/      window, cli, service, buddy, auth, startup, tray (10), hotkey (10), icon (10), doctor (11)
+voice/   ear.ps1 (Windows Speech), local_ear.py
+projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)   plugins/   tests/
 ```
 
 ## Config (config.json)
@@ -237,10 +286,16 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)
 | `scheduler_interval` | due routines kitni der mein check hon (default 20s) |
 | `hotkey` | global hotkey, jaise `ctrl+alt+b` (khali = band) |
 | `tray` | `true` = window band karo to tray mein raho |
+| `auto_allow` | allow/permission dialogs khud continue karo (default `false`) |
+| `allow_titles` | kis title par haan (khali = default patterns) |
+| `allow_keys` | allow dialog par key (default `enter`) |
 | `brain` | `direct` / `rule` / `llm` / `hybrid` |
 | `llm` | host, model, timeout, num_ctx (Phase 8) |
 | `confirm_medium` | medium risk par bhi poocho |
 
 ## Agla kaam
-Phase 4/7 — voice (behtar wake word, local STT). Ye is machine pe verify nahi ho sakta
-kyunki mic chahiye: `python main.py --console` chala ke "buddy" bol ke dekho.
+- **Voice behtar karna**: abhi Windows Speech (SAPI) hai — sirf en-US, aur shor mein
+  galat sun leta hai. Agla qadam: wake word ko zyada naam se pehchanna ("buddy", "badi",
+  "body") aur confidence ke hisab se shor ko chhorna.
+- **App profiles**: `apps.json` — "vscode" ka matlab `Code.exe` + uska folder, taake
+  "vscode kholo" theek jagah se khule aur "vscode pe jao" sahi window pakre.

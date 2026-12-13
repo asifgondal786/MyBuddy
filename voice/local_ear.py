@@ -9,6 +9,21 @@ from pathlib import Path
 _SCRIPT = Path(__file__).with_name("ear.ps1")
 
 
+def split_heard(payload: str) -> tuple[float, str]:
+    """'HEARD 0.87\\tprojects dikhao' -> (0.87, 'projects dikhao').
+
+    Purana format ('HEARD text') bhi chalta hai — confidence -1 (maloom nahi).
+    """
+    body = payload[6:] if payload.startswith("HEARD ") else payload
+    conf_s, tab, text = body.partition("\t")
+    if not tab:
+        return -1.0, body.strip()
+    try:
+        return float(conf_s), text.strip()
+    except ValueError:
+        return -1.0, body.strip()
+
+
 class LocalEar:
     def __init__(self) -> None:
         self.proc: subprocess.Popen[str] | None = None

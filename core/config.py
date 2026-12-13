@@ -33,6 +33,10 @@ DEFAULTS: dict[str, Any] = {
     "scheduler_interval": 20,     # seconds: due routines kitni der mein check hon
     "hotkey": "ctrl+alt+b",       # Phase 10: kahin se bhi jagao (khali = band)
     "tray": True,                 # Phase 10: window band karo to tray mein raho
+    "auto_allow": False,          # Phase 11: allow/permission dialogs khud continue karo
+    "allow_titles": [],           # khali = default patterns (allow, permission, approve...)
+    "allow_keys": "enter",        # allow dialog par kaunsi key
+    "allow_interval": 1.5,        # seconds: kitni der mein nayi dialog dekhe
 }
 
 

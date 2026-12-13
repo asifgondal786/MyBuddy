@@ -10,7 +10,7 @@ from core.logger import setup_logging
 from core.memory import safe_memory
 from core.routines import Scheduler
 from ui.cli import HELP, run_once, show
-from voice.local_ear import LocalEar
+from voice.local_ear import LocalEar, split_heard
 
 
 def _tool_command(command: str) -> str:
@@ -122,8 +122,8 @@ def session() -> None:
                     continue
                 if not payload.startswith("HEARD "):
                     continue
-                text = payload[6:]
-                print(f"  (suna) {text}")
+                conf, text = split_heard(payload)
+                print(f"  (suna) {text}" + (f"   [shak {conf:.2f}]" if 0 <= conf < 0.5 else ""))
             else:
                 text = payload
 

@@ -6,6 +6,8 @@ import threading
 
 from brain.buddy_gate import BuddyGate
 from core import registry
+from core.allower import AllowWatcher
+from core.config import cfg
 from core.logger import setup_logging
 from core.memory import safe_memory
 from core.models import Result
@@ -42,6 +44,7 @@ class BuddyService:
         self._inbox: queue.Queue[str] = queue.Queue()
         self._routines: queue.Queue[str] = queue.Queue()
         self._scheduler: Scheduler | None = None
+        self._allower: AllowWatcher | None = None
         self._gen = 0
 
     def status(self) -> str:
@@ -67,6 +70,7 @@ class BuddyService:
         self.listening = True
         self.gate.armed = False
         self._start_scheduler()
+        self._start_allower()
         ear = LocalEar()
         ok, err = ear.start()
         self._ear = ear
@@ -87,6 +91,7 @@ class BuddyService:
         self.gate.armed = False
         self._gen += 1
         self._stop_scheduler()
+        self._stop_allower()
         self._drain(self._modes)
         self._modes.put("QUIT")
         ear = self._ear
@@ -121,6 +126,25 @@ class BuddyService:
 
     def drain_routines(self) -> list[str]:
         return self._drain(self._routines)
+
+    # ---------- Phase 11: allow dialogs ----------
+    def _start_allower(self) -> None:
+        if not cfg.get("auto_allow"):
+            return
+        try:
+            self._allower = AllowWatcher.from_config(on_action=self._allow_done)
+            self._allower.start()
+        except (OSError, ValueError, TypeError) as e:
+            self._allower = None
+            self._routines.put(f"Allow watcher start nahi hua: {e}")
+
+    def _stop_allower(self) -> None:
+        if self._allower:
+            self._allower.stop()
+            self._allower = None
+
+    def _allow_done(self, window, keys) -> None:
+        self._routines.put(f"Allow kiya: {window.title}  ({window.process})  [{keys}]")
 
     def poke_mode(self) -> None:
         if self.listening and self.mic_ok:

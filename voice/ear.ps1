@@ -42,6 +42,10 @@ try {
         $line = $line.Trim()
         if ($line -eq "" ) { continue }
         if ($line -eq "QUIT") { break }
+        if ($line -eq "INFO") {
+            Emit ("INFO " + $info.Culture.Name + "|" + $info.Name)
+            continue
+        }
         if ($line -eq "WAKE") {
             $wake.Enabled = $true
             $dict.Enabled = $false
@@ -56,7 +60,9 @@ try {
         if ($null -eq $result -or [string]::IsNullOrWhiteSpace($result.Text)) {
             Emit "TIMEOUT"
         } else {
-            Emit ("HEARD " + $result.Text.Trim())
+            # confidence bhi bhejo: 0.9 = saaf awaaz, 0.2 = shor/shak
+            $conf = [math]::Round($result.Confidence, 2)
+            Emit ("HEARD " + $conf.ToString([System.Globalization.CultureInfo]::InvariantCulture) + "`t" + $result.Text.Trim())
         }
     }
 } catch {

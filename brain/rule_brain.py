@@ -231,6 +231,24 @@ RULES: list[tuple[str, object]] = [
     (r"(?:routine hatao|routine delete|routine remove) (?P<name>\S+)",
      lambda m, t: Action("routine_remove", {"name": m.group("name")})),
 
+    # ---- windows / apps (Phase 11) ----
+    (r"(?:kaunsi|kaun si) (?:apps|windows)(?: khuli (?:hain|hai)| chal rahi (?:hain|hai))?",
+     _opt("window_list")),
+    (r"(?:windows|apps|khuli windows|window list)(?: ki list| list| dikhao| batao| show)?",
+     _opt("window_list")),
+    (r"(?:switch to|go to) (?P<app>.+)",
+     lambda m, t: Action("window_focus", {"match": _q(m.group("app"))})),
+    (r"(?P<app>.+?) (?:pe|par) (?:jao|jaiye|chalo|switch karo|le chalo)",
+     lambda m, t: Action("window_focus", {"match": _q(m.group("app"))})),
+    (r"(?P<app>.+?) (?:focus karo|focus kar do|saamne lao|foreground karo)",
+     lambda m, t: Action("window_focus", {"match": _q(m.group("app"))})),
+    (r"(?:enter|ok|okay) (?:dabao|daba do|maro|press karo|press do)",
+     lambda m, t: Action("send_keys", {"keys": "enter"})),
+    (r"(?:allow|approve|permission) (?:kar do|karo|de do|do|dedo)",
+     lambda m, t: Action("allow_prompt", {})),
+    (r"(?:window )?(?:band karo|close karo) (?P<app>.+)",
+     lambda m, t: Action("window_close", {"match": _q(m.group("app"))})),
+
     # ---- memory (Phase 5) ----
     (r"(?:yaad rakho|yaad rakh|yaad rakhe|remember|note karo|note kar lo) (?P<rest>.+)",
      lambda m, t: _remember(m.group("rest"))),

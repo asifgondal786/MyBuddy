@@ -1,11 +1,13 @@
-"""Buddy entry point. Local PC only.
+"""Buddy entry point. Local PC only — ek hi command, sab kuch yahan se.
 
-  python main.py                      -> window: password, on/off, Windows startup
-  python main.py --console            -> terminal standby
-  python main.py --cli                -> purana seedha tool CLI
+  python main.py                      -> window (password, On/Off, tray, hotkey)
+  python main.py --console            -> terminal standby (mic + type)
+  python main.py --mic                -> mic test: bolo, jo samjha wo dikhata hai
+  python main.py --doctor             -> poora setup check (mic, brain, tray, memory)
   python main.py --due                -> jo routines due hain, chala kar bahar
-  python main.py echo hello           -> ek command chalao aur bahar
-  python main.py --dry-run run_command dir
+  python main.py --cli                -> seedha tool CLI (purana)
+  python main.py "projects dikhao"    -> ek command chalao aur bahar
+  python main.py --dry-run "tajir chalao"
 """
 import sys
 
@@ -33,18 +35,26 @@ def run_due_now() -> int:
     return 0 if ok_all else 1
 
 
+def open_window() -> int:
+    try:
+        from ui.window import BuddyApp
+    except ImportError as e:  # tkinter na ho to terminal se kaam chalao
+        print(f"Window nahi khul sakti ({e}). Terminal standby shuru kar raha hoon.")
+        session()
+        return 0
+    BuddyApp().run()
+    return 0
+
+
 def main(argv: list[str]) -> int:
     dry = False
     if argv and argv[0] == "--dry-run":
         dry, argv = True, argv[1:]
+
     if not argv:
-        try:
-            from ui.window import BuddyApp
-        except ImportError as e:  # tkinter na ho to CLI se kaam chalao
-            print(f"Window nahi khul sakti ({e}). Terminal standby shuru kar raha hoon.")
-            session()
-            return 0
-        BuddyApp().run()
+        return open_window()
+    if argv[0] in ("--help", "-h"):
+        print(__doc__.strip())
         return 0
     if argv == ["--console"]:
         session()
@@ -52,6 +62,19 @@ def main(argv: list[str]) -> int:
     if argv == ["--cli"]:
         repl()
         return 0
+    if argv == ["--mic"]:
+        from ui.doctor import mic_test
+
+        setup_logging()
+        registry.discover()
+        return mic_test()
+    if argv == ["--doctor"]:
+        from ui.doctor import doctor
+
+        setup_logging()
+        registry.discover()
+        return doctor()
+
     setup_logging()
     registry.discover()
     if argv == ["--due"]:
