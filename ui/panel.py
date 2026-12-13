@@ -711,6 +711,7 @@ class Panel(tk.Frame):
         btns.pack(fill="x", pady=(14, 0))
         self._btn(btns, "Save karo", self._save_settings, GREEN, "white", True).pack(side="left")
         self._btn(btns, "config.json kholo", self._open_config).pack(side="left", padx=(8, 0))
+        self._btn(btns, "Desktop icon", self._desktop_icon).pack(side="left", padx=(8, 0))
         self.set_note = tk.Label(wrap, text="Hotkey aur tray badalne ke baad Buddy dobara kholna hoga.",
                                  bg=BG, fg=MUTED, font=("Segoe UI", 8), anchor="w")
         self.set_note.pack(fill="x", pady=(10, 0))
@@ -755,3 +756,15 @@ class Panel(tk.Frame):
             os.startfile(str(ROOT / "config.json"))  # noqa: S606 - apni hi file
         except OSError as e:
             messagebox.showerror("Buddy", f"Khul nahi saka: {e}", parent=self.app.root)
+
+    def _desktop_icon(self) -> None:
+        """Desktop par Buddy ka icon banao (dubara bhi)."""
+        from ui.startup import desktop_shortcut_path, set_desktop_shortcut
+
+        err = set_desktop_shortcut(True)
+        if err:
+            self.set_note.configure(text=f"Desktop icon: {err}")
+            return
+        link = desktop_shortcut_path()
+        self.set_note.configure(text=f"Desktop icon taiyar: {link}")
+        self.app._write(f"Desktop icon: {link}")

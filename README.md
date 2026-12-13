@@ -5,9 +5,14 @@ mein kai kaam chalte hain, waqt wale kaam (routines) hain, tray + global hotkey 
 mic test + apps control hai, aur ab **control panel** — saare features ek window se.
 Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
 
-## Sab se aasan shuru: Buddy.bat par double-click
-`Buddy.bat` khud aisa Python dhoond leta hai jisme tkinter ho, phir window (bina
-terminal) khol deta hai. Terminal wala raasta chahiye to `run.bat --doctor`.
+## Sab se aasan shuru: Desktop ka Buddy icon
+Desktop par **Buddy** ka icon (amber ring) — jab chaho double-click karo, panel khul
+jayega. Icon dobara banane ke liye: `run.bat --shortcut`, ya panel ke **Settings >
+Desktop icon**. Hatana ho to `run.bat --no-shortcut`.
+
+Andar se `Buddy.bat` hi chalta hai: wo khud aisa Python dhoond leta hai jisme tkinter
+ho (yahan `python` = bundled 3.13 jisme tkinter nahi), phir window bina terminal kholta hai.
+Terminal wala raasta chahiye to `run.bat --doctor`.
 Control panel ke 7 tabs:
 
 | Tab | Kya karta hai |
@@ -55,9 +60,11 @@ Standby pe rehta hai, aur sirf tab kaam karta hai jab tum **BUDDY** kehte (ya li
 
 ```
 Buddy.bat                      # double-click: seedha control panel (koi terminal nahi)
+Desktop ka Buddy icon          # wahi cheez, desktop se (ek dafa --shortcut se banao)
 run.bat                        # console se: same window, args pass hote hain
 run.bat --doctor               # setup check
 python main.py                 # window (agar python mein tkinter ho)
+python main.py --shortcut      # Desktop par icon banao (--no-shortcut = hatao)
 python main.py --console       # terminal standby (mic + type)
 python main.py --mic           # mic test (kuch chalta nahi, sirf dikhata hai)
 python main.py --due           # jo routines due hain, chala kar bahar
@@ -73,7 +80,7 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (198 tests)
+Tests: `python -m unittest discover -s tests -t .`  (209 tests)
 
 ## Apps control + Allow dialogs (Phase 11)
 Buddy tumhari khuli apps dekhta hai, kisi ko saamne laata hai, aur usme keys bhej sakta hai.
