@@ -1,7 +1,7 @@
-# JARVIS: Phase 0-9
+# JARVIS: Phase 0-10
 
 Brain swappable hai, hands (tools) ready hain, yaaddasht hai, local LLM hai, ek jumle
-mein kai kaam chalte hain, aur ab waqt wale kaam (routines) bhi.
+mein kai kaam chalte hain, waqt wale kaam (routines) hain, aur ab tray + global hotkey bhi.
 Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
 
 ## Chalane ka tareeqa (Windows, local PC)
@@ -20,9 +20,26 @@ run.bat
 Pehli dafa window password mangti hai. Unlock ke baad mic On hota hai.
 **On** / **Off** se sunna band ya chalu karo. **Lock** se password wapas lagta hai.
 Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai, maslan `buddy echo salam`.
+Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (151 tests)
+Tests: `python -m unittest discover -s tests -t .`  (166 tests)
+
+## Tray + global hotkey (Phase 10)
+Window **band karne se Buddy band nahi hota** — tray mein chala jata hai. Wapas laane ke
+do tareeqe: tray icon par click, ya **Ctrl+Alt+B** (poore system par, kisi bhi app ke upar).
+```
+tray menu:  Kholo | On | Off | Lock | Quit
+```
+- Hotkey dabate hi window saamne aati hai, aur agar Buddy off hai to On ho jata hai.
+- Poora band karna ho to tray se **Quit** (ya window ka Quit button).
+- Dono cheezein **Win32 API se seedha** hain (`RegisterHotKey`, `Shell_NotifyIcon`) — koi
+  pip package nahi. Tray icon khud banta hai: `memory/buddy.ico` (amber ring, PIL ki zaroorat nahi).
+- Hotkey badalna: `config.json` mein `"hotkey": "ctrl+shift+space"`. Khali `""` = hotkey band.
+  Tray nahi chahiye to `"tray": false` (phir window band karna hi quit hoga).
+- Hotkey pehle se kisi aur app ne pakra ho to window log mein saaf likh deti hai —
+  Buddy phir bhi chalta rehta hai, sirf hotkey kaam nahi karega.
+- Do dafa Buddy khologe to doosri copy ka hotkey register nahi hoga (pehli wali ka rahega).
 
 ## Routines — waqt wale kaam (Phase 9)
 Ek routine = ek jumla (jo brain samajhta hai) + waqt. `memory/routines.json` mein rehta hai,
@@ -203,7 +220,8 @@ core/    models, config, logger, registry, executor, projects (2), memory (5), p
 brain/   base.py, direct_brain.py, rule_brain.py, llm_brain.py, buddy_gate.py
 tools/   shell, files, process, git, system, projects, memory, chat, routines, dummy
 safety/  policy.py
-projects/ projects.json   memory/ (state + buddy.db + routines.json)   voice/   ui/   plugins/   tests/
+ui/      window, cli, service, buddy, auth, startup, tray (10), hotkey (10), icon (10)
+projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)   voice/   plugins/   tests/
 ```
 
 ## Config (config.json)
@@ -217,6 +235,8 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json)   voice/   
 | `memory_db` | SQLite file (default `memory/buddy.db`) |
 | `routines_file` | routines ki jagah (default `memory/routines.json`) |
 | `scheduler_interval` | due routines kitni der mein check hon (default 20s) |
+| `hotkey` | global hotkey, jaise `ctrl+alt+b` (khali = band) |
+| `tray` | `true` = window band karo to tray mein raho |
 | `brain` | `direct` / `rule` / `llm` / `hybrid` |
 | `llm` | host, model, timeout, num_ctx (Phase 8) |
 | `confirm_medium` | medium risk par bhi poocho |

@@ -1,12 +1,17 @@
 """Local Buddy window. On, off, password, and Windows startup live here."""
 from __future__ import annotations
 
+import os
+import queue
 import tkinter as tk
 from tkinter import messagebox, simpledialog
 
+from core.config import cfg
 from ui.auth import check_password, has_password, set_password
+from ui.hotkey import Hotkey, pretty as hotkey_pretty
 from ui.service import BuddyService
 from ui.startup import ensure_startup_default, set_startup, startup_enabled
+from ui.tray import Tray
 
 BG = "#161616"
 CARD = "#222222"
@@ -26,7 +31,11 @@ class BuddyApp:
         self.root.geometry("480x700")
         self.root.minsize(420, 560)
         self.root.configure(bg=BG)
-        self.root.protocol("WM_DELETE_WINDOW", self.quit)
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+        self._ui_q: queue.Queue = queue.Queue()
+        self._tray: Tray | None = None
+        self._hotkey: Hotkey | None = None
+        self._hotkey_spec = str(cfg.get("hotkey") or "")
         err = ensure_startup_default()
         self._startup_note = err or ""
         self.status_var = tk.StringVar(value="Locked")
@@ -36,6 +45,9 @@ class BuddyApp:
             self._show_lock(setup=False)
         else:
             self._show_lock(setup=True)
+        self._start_tray()
+        self._start_hotkey()
+        self.hint_label.configure(text=self._hint_text())
         self.root.after(120, self._poll)
 
     def run(self) -> None:
@@ -82,7 +94,11 @@ class BuddyApp:
         tk.Label(
             f, text="BUDDY kehte hi kaam shuru. Us se pehle standby.",
             bg=BG, fg=MUTED, font=("Segoe UI", 10), anchor="w",
-        ).pack(fill="x", padx=20, pady=(2, 10))
+        ).pack(fill="x", padx=20, pady=(2, 2))
+        self.hint_label = tk.Label(
+            f, text=self._hint_text(), bg=BG, fg=MUTED, font=("Segoe UI", 9), anchor="w",
+        )
+        self.hint_label.pack(fill="x", padx=20, pady=(0, 10))
 
         row = tk.Frame(f, bg=BG)
         row.pack(fill="x", padx=20)
@@ -224,7 +240,82 @@ class BuddyApp:
         self.service.stop()
         self._show_lock(setup=False)
 
+    def _hint_text(self) -> str:
+        spec = hotkey_pretty(self._hotkey_spec) if self._hotkey else ""
+        if spec and self._tray:
+            return f"{spec} — kahin se bhi jagao. Window band karo to tray mein."
+        if spec:
+            return f"{spec} — kahin se bhi jagao."
+        if self._tray:
+            return "Window band karo to tray mein chala jayega."
+        return "Window band karo to Buddy band ho jayega."
+
+    # ---------- tray + global hotkey ----------
+    def _post(self, fn) -> None:
+        """Tray/hotkey thread se Tk thread par callback bhejo."""
+        self._ui_q.put(fn)
+
+    def _start_tray(self) -> None:
+        if os.name != "nt" or not cfg.get("tray"):
+            return
+        items = [
+            ("Kholo", self._show_window),
+            ("On", self.turn_on),
+            ("Off", self.turn_off),
+            ("Lock", self.lock_again),
+            ("-", None),
+            ("Quit", self.quit),
+        ]
+        tray = Tray(items=items, post=self._post, on_left_click=self._show_window)
+        err = tray.start()
+        if err:
+            self._write("Tray: " + err)
+            return
+        self._tray = tray
+
+    def _start_hotkey(self) -> None:
+        if os.name != "nt" or not self._hotkey_spec:
+            return
+        try:
+            hk = Hotkey(self._hotkey_spec, on_press=lambda: self._post(self._hotkey_pressed))
+        except ValueError as e:
+            self._write(f"Hotkey: {e}")
+            return
+        err = hk.start()
+        if err:
+            self._write("Hotkey: " + err)
+            return
+        self._hotkey = hk
+
+    def _hotkey_pressed(self) -> None:
+        self._show_window()
+        if not self.service.listening:
+            self.turn_on()
+
+    def _show_window(self) -> None:
+        self.root.deiconify()
+        self.root.lift()
+        self.root.attributes("-topmost", True)
+        self.root.after(400, lambda: self.root.attributes("-topmost", False))
+        if self.lock.winfo_ismapped():
+            self.pw.focus_set()
+
+    def _on_close(self) -> None:
+        """Bina tray ke band karna hi hoga; tray ho to chhup jao aur chalta raho."""
+        if not self._tray:
+            self.quit()
+            return
+        self.root.withdraw()
+        back = hotkey_pretty(self._hotkey_spec) if self._hotkey else "tray icon"
+        self._tray.notify("Buddy", f"Chalta rahega. Wapas: {back}.")
+
     def quit(self) -> None:
+        if self._hotkey:
+            self._hotkey.stop()
+            self._hotkey = None
+        if self._tray:
+            self._tray.stop()
+            self._tray = None
         self.service.stop()
         self.root.destroy()
 
@@ -250,6 +341,17 @@ class BuddyApp:
         self._refresh_status()
 
     def _poll(self) -> None:
+        while True:
+            try:
+                fn = self._ui_q.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                fn()
+            except tk.TclError:
+                return
+            except Exception as exc:  # tray/hotkey se aaya callback kharab ho to window na mare
+                self._write(f"UI callback: {type(exc).__name__}: {exc}")
         if self.service.listening:
             for payload in self.service.drain_mic():
                 self._on_mic(payload)

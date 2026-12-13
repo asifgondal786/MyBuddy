@@ -31,6 +31,8 @@ DEFAULTS: dict[str, Any] = {
     "memory_db": "memory/buddy.db",
     "routines_file": "memory/routines.json",   # Phase 9
     "scheduler_interval": 20,     # seconds: due routines kitni der mein check hon
+    "hotkey": "ctrl+alt+b",       # Phase 10: kahin se bhi jagao (khali = band)
+    "tray": True,                 # Phase 10: window band karo to tray mein raho
 }
 
 
