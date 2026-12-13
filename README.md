@@ -23,6 +23,14 @@ Control panel ke 7 tabs:
 Neeche hamesha: **Activity** (3 lines), type karne ki jagah (Enter = chalao), aur
 `Quit` / `Password badlo`.
 
+| Home | Tools |
+|---|---|
+| ![Home](docs/panel-home.png) | ![Tools](docs/panel-tools.png) |
+
+| Voice (mic test chalu) |
+|---|
+| ![Voice](docs/panel-voice.png) |
+
 ## Sab se pehle: mic theek hai ya nahi
 ```
 python main.py --doctor      # poora setup: python, tkinter, brain, memory, tray, mic, engine
