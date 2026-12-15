@@ -232,6 +232,17 @@ def doctor() -> int:
     else:
         _line(None, "hotkey", "band")
 
+    print("\nEyes (Phase 13)")
+    try:
+        from core.probe import run_probe, summary_lines
+
+        report = run_probe(quick=True)
+        for ok, label, detail in summary_lines(report):
+            _line(ok, label, detail)
+    except Exception as e:  # probe toota to doctor na mare
+        _line(False, "probe", f"{type(e).__name__}: {e}")
+        problems += 1
+
     print("\nVoice")
     if not _print_devices():
         problems += 1

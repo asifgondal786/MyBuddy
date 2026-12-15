@@ -8,6 +8,7 @@ Desktop se kholna ho to "Buddy.bat" par double-click karo.
   python main.py --console            -> terminal standby (mic + type)
   python main.py --mic                -> mic test: bolo, jo samjha wo dikhata hai
   python main.py --doctor             -> poora setup check (mic, brain, tray, memory)
+  python main.py --probe              -> Eyes probe: UIA / OCR / keyboard layer kaun chalti hai
   python main.py --shortcut           -> Desktop par Buddy ka icon banao
   python main.py --no-shortcut        -> Desktop icon hata do
   python main.py --due                -> jo routines due hain, chala kar bahar
@@ -85,6 +86,13 @@ def main(argv: list[str]) -> int:
         setup_logging()
         registry.discover()
         return doctor()
+    if argv == ["--probe"]:
+        from core.probe import print_report, run_probe
+
+        setup_logging()
+        report = run_probe()
+        print_report(report)
+        return 0 if report.chosen != "none" else 1
     if argv and argv[0] in ("--shortcut", "--no-shortcut"):
         from ui.startup import desktop_shortcut_path, set_desktop_shortcut
 

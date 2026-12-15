@@ -1,8 +1,10 @@
-# JARVIS: Phase 0-12
+# JARVIS: Phase 0-13
 
 Brain swappable hai, hands (tools) ready hain, yaaddasht hai, local LLM hai, ek jumle
 mein kai kaam chalte hain, waqt wale kaam (routines) hain, tray + global hotkey hai,
-mic test + apps control hai, aur ab **control panel** — saare features ek window se.
+mic test + apps control hai, **control panel** — saare features ek window se — aur ab
+**Phase 13 "Eyes"** shuru: pehla step `--probe` (kaunsi layer chalti hai: UIA / OCR /
+keyboard). Poora plan: [docs/PHASE_13.md](docs/PHASE_13.md).
 Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
 
 ## Sab se aasan shuru: Desktop ka Buddy icon
@@ -18,7 +20,7 @@ Control panel ke 7 tabs:
 | Tab | Kya karta hai |
 |---|---|
 | **Home** | On / Off / Lock, pichhli dafa ka recap, har tab ka shortcut |
-| **Tools** | 48 tools — list se chuno, form bharo, **Chalao** (safety + confirm wahi) |
+| **Tools** | 49 tools — list se chuno, form bharo, **Chalao** (safety + confirm wahi) |
 | **Projects** | registry, Start / Stop / Open folder / Health (sab) |
 | **Routines** | list, "Abhi chalao", "Hatao", naya routine (roz ka waqt ya har X minute) |
 | **Memory** | facts + history, nayi yaad, "Bhool jao" |
@@ -63,6 +65,7 @@ Buddy.bat                      # double-click: seedha control panel (koi termina
 Desktop ka Buddy icon          # wahi cheez, desktop se (ek dafa --shortcut se banao)
 run.bat                        # console se: same window, args pass hote hain
 run.bat --doctor               # setup check
+run.bat --probe                # Eyes probe: UIA / OCR / keyboard layer kaun chalti hai
 python main.py                 # window (agar python mein tkinter ho)
 python main.py --shortcut      # Desktop par icon banao (--no-shortcut = hatao)
 python main.py --console       # terminal standby (mic + type)
@@ -80,7 +83,31 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (209 tests)
+Tests: `python -m unittest discover -s tests -t .`  (250 tests)
+
+## Eyes (Phase 13) — pehla step: probe
+`--probe` kuch **badalta nahi** — sirf batata hai is PC par kaunsi layer chalti hai:
+```
+python main.py --probe
+```
+```
+UIA     [--] uiautomation package   pip install uiautomation
+VSCode  [ok] settings.json          C:\Users\...\Code\User\settings.json
+        [! ] accessibilitySupport   set nahi (default auto) — 'on' karo taake tree mile
+        [ok] Code.exe               version 1.150.0.0
+OCR     [--] rapidocr package       pip install rapidocr-onnxruntime
+        [ok] screen capture (Pillow)
+input   [ok] SendInput callable, cursor (745, 262), foreground Code.exe
+  Layers: keyboard      Chuna gaya layer: keyboard
+```
+| Layer | Kaam | Chahiye |
+|---|---|---|
+| `uia` | app ka tree, button **naam se** | `pip install uiautomation` + VS Code `editor.accessibilitySupport: "on"` |
+| `ocr` | screen ka text + box | `pip install rapidocr-onnxruntime` |
+| `keyboard` | keys / click | Windows SendInput — hamesha mojood |
+
+`--doctor` mein bhi **Eyes (Phase 13)** section aata hai. Tool `eyes_probe` (safe) aur
+"probe chalao" bhi wahi karte hain. Tafseel + aage ke steps: [docs/PHASE_13.md](docs/PHASE_13.md).
 
 ## Apps control + Allow dialogs (Phase 11)
 Buddy tumhari khuli apps dekhta hai, kisi ko saamne laata hai, aur usme keys bhej sakta hai.
@@ -301,9 +328,10 @@ RuleBrain mein naya pattern: `brain/rule_brain.py` ke `RULES` list mein `(regex,
 ## Structure
 ```
 core/    models, config, logger, registry, executor, projects (2), memory (5), planner (6),
-         routines (9), keys (10), win32 (11), allower (11)
+         routines (9), keys (10), win32 (11), allower (11), probe (13.0)
 brain/   base.py, direct_brain.py, rule_brain.py, llm_brain.py, buddy_gate.py
-tools/   shell, files, process, git, system, projects, memory, chat, routines, windows, dummy
+tools/   shell, files, process, git, system, projects, memory, chat, routines, windows,
+         eyes (13.0), dummy
 safety/  policy.py
 ui/      window, panel (12), cli, service, buddy, auth, startup, tray (10), hotkey (10),
          icon (10), doctor (11)
@@ -332,6 +360,9 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)
 | `confirm_medium` | medium risk par bhi poocho |
 
 ## Agla kaam
+- **Phase 13 "Eyes"** — 13.0 (probe) ho gaya; agla **13.1** VS Code approval settings
+  (JSONC-safe edit), phir 13.2 screen reader, 13.3 Approval Guard, 13.4 file index,
+  13.5 external AI bridge, 13.6 bounded Copilot fix loop. Plan: [docs/PHASE_13.md](docs/PHASE_13.md).
 - **Voice behtar karna**: abhi Windows Speech (SAPI) hai — sirf en-US, aur shor mein
   galat sun leta hai. Agla qadam: wake word ko zyada naam se pehchanna ("buddy", "badi",
   "body") aur confidence ke hisab se shor ko chhorna.

@@ -102,6 +102,19 @@ def foreground_window() -> int:
     return int(_u32().GetForegroundWindow() or 0)
 
 
+def describe_window(hwnd: int) -> Window | None:
+    """Ek hwnd ki title/pid/process — kisi bhi window ke liye (visible ho ya na ho)."""
+    if os.name != "nt" or not hwnd:
+        return None
+    u32 = _u32()
+    n = u32.GetWindowTextLengthW(hwnd)
+    title = ctypes.create_unicode_buffer(n + 1)
+    u32.GetWindowTextW(hwnd, title, n + 1)
+    pid = wintypes.DWORD()
+    u32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return Window(int(hwnd), title.value.strip(), int(pid.value), _process_name(int(pid.value)))
+
+
 def find_window(match: str) -> Window | None:
     """Title ya process naam se sab se upar wali window."""
     if not match:

@@ -179,6 +179,10 @@ RULES: list[tuple[str, object]] = [
     (r"project add (?P<name>[\w.-]+) (?P<path>.+)",
      lambda m, t: Action("project_add", {"name": m.group("name"), "path": _q(m.group("path"))})),
 
+    # ---- eyes (Phase 13.0) ---- (start/stop se pehle, warna "probe chalao" app kholega)
+    (r"(?:probe chalao|probe dikhao|eyes probe|eyes check(?: karo)?|dekhne wali layers? check karo)",
+     _opt("eyes_probe")),
+
     # ---- start / stop ----
     (r"(?P<name>[\w.-]+) (?:chalao|chala do|start karo|start|run karo)",
      lambda m, t: _start(m.group("name"))),
