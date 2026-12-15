@@ -4,8 +4,10 @@ Brain swappable hai, hands (tools) ready hain, yaaddasht hai, local LLM hai, ek 
 mein kai kaam chalte hain, waqt wale kaam (routines) hain, tray + global hotkey hai,
 mic test + apps control hai, **control panel** — saare features ek window se — aur
 **Phase 13 "Eyes"** chal rahi hai: `--probe` (kaunsi layer chalti hai: UIA / OCR /
-keyboard) aur **13.1** VS Code approval settings tool (prompts kam karne ke liye,
-JSONC-safe edit + backup). Poora plan: [docs/PHASE_13.md](docs/PHASE_13.md).
+keyboard), **13.1** VS Code approval settings tool (prompts kam karne ke liye, JSONC-safe
+edit + backup), aur **13.1b** readers on (`uiautomation` + `rapidocr-onnxruntime` project
+interpreter mein; OCR on-demand). Jo kaam sirf aap kar sakte ho uska ledger:
+[docs/USER_TODO.md](docs/USER_TODO.md). Poora plan: [docs/PHASE_13.md](docs/PHASE_13.md).
 Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
 
 ## Sab se aasan shuru: Desktop ka Buddy icon
@@ -21,7 +23,7 @@ Control panel ke 7 tabs:
 | Tab | Kya karta hai |
 |---|---|
 | **Home** | On / Off / Lock, pichhli dafa ka recap, har tab ka shortcut |
-| **Tools** | 53 tools — list se chuno, form bharo, **Chalao** (safety + confirm wahi) |
+| **Tools** | 54 tools — list se chuno, form bharo, **Chalao** (safety + confirm wahi) |
 | **Projects** | registry, Start / Stop / Open folder / Health (sab) |
 | **Routines** | list, "Abhi chalao", "Hatao", naya routine (roz ka waqt ya har X minute) |
 | **Memory** | facts + history, nayi yaad, "Bhool jao" |
@@ -85,7 +87,7 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (384 tests)
+Tests: `python -m unittest discover -s tests -t .`  (416 tests)
 
 ## Secrets, repo hygiene, hotkey conflict (Phase 13.0b)
 - **`core/redact.py`** — ek hi jagah secrets chhupana: tokens, `Bearer`, URL credentials,
@@ -136,7 +138,7 @@ Tools (Tools tab mein bhi): `vscode_settings_show` (safe), `vscode_approvals_app
 - `memory/vscode_managed.json` yaad rakhta hai Buddy ne kaunsi keys add/change ki thin —
   reset sirf wahi chhoota hai, aapke baqi edits waise hi rehte hain.
 - Note: `editor.accessibilitySupport: "on"` Buddy khud nahi badalta — woh 13.2 (UIA) ke liye
-  chahiye, jab aap chuno.
+  chahiye, jab aap chuno. Dry-run diff: `vscode_accessibility_preview` ("vscode accessibility dikhao").
 
 ## Eyes (Phase 13) — pehla step: probe
 `--probe` kuch **badalta nahi** — sirf batata hai is PC par kaunsi layer chalti hai:
@@ -161,6 +163,18 @@ input   [ok] SendInput callable, cursor (745, 262), foreground Code.exe
 
 `--doctor` mein bhi **Eyes (Phase 13)** section aata hai. Tool `eyes_probe` (safe) aur
 "probe chalao" bhi wahi karte hain. Tafseel + aage ke steps: [docs/PHASE_13.md](docs/PHASE_13.md).
+
+### Readers (13.1b) — UIA + OCR
+`py -3.11 -m pip install uiautomation rapidocr-onnxruntime` (free) is project interpreter mein
+install ho gaye. `--probe` har layer ka status `memory/capabilities.json` mein yaad rakhta hai:
+`works` / `blocked` / `missing` / `on-demand` (OCR slow/bhaari ho to sirf zaroorat par).
+```
+python main.py --probe                # layers + status
+python main.py --probe --vscode-tree  # VS Code ke UIA tree mein chat panel ke naam dikhte hain?
+python main.py "vscode accessibility dikhao"   # editor.accessibilitySupport "on" ka dry-run diff (likhta nahi)
+```
+UIA tree ke liye VS Code mein `editor.accessibilitySupport: "on"` chahiye — Buddy isay khud
+nahi badalta (ledger **T6**). Jo kaam sirf aap kar sakte ho: [docs/USER_TODO.md](docs/USER_TODO.md).
 
 ## Apps control + Allow dialogs (Phase 11)
 Buddy tumhari khuli apps dekhta hai, kisi ko saamne laata hai, aur usme keys bhej sakta hai.

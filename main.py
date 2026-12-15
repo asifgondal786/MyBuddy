@@ -9,6 +9,7 @@ Desktop se kholna ho to "Buddy.bat" par double-click karo.
   python main.py --mic                -> mic test: bolo, jo samjha wo dikhata hai
   python main.py --doctor             -> poora setup check (mic, brain, tray, memory)
   python main.py --probe              -> Eyes probe: UIA / OCR / keyboard layer kaun chalti hai
+  python main.py --probe --vscode-tree-> probe + VS Code ke UIA tree mein chat panel ke naam dikhte hain?
   python main.py --hotkey-check SPEC  -> hotkey free hai? (jaise ctrl+alt+j)
   python main.py --shortcut           -> Desktop par Buddy ka icon banao
   python main.py --no-shortcut        -> Desktop icon hata do
@@ -114,13 +115,19 @@ def main(argv: list[str]) -> int:
         setup_logging()
         registry.discover()
         return doctor()
-    if argv == ["--probe"]:
+    if argv and argv[0] == "--probe":
         from core.capabilities import remember
-        from core.probe import print_report, run_probe
+        from core.probe import print_report, probe_vscode_tree, run_probe
 
+        tree = "--vscode-tree" in argv[1:]
         setup_logging()
         report = run_probe()
         print_report(report)
+        if tree:
+            print("VS Code tree check (chat panel ke text/button UIA tree mein dikhte hain?):")
+            for line in probe_vscode_tree():
+                print("  " + line)
+            print("")
         remember(report)
         print("  Layer yaad kar liya: memory/capabilities.json\n")
         return 0 if report.chosen != "none" else 1

@@ -11,6 +11,7 @@ Buddy ko apps ke **andar** aankhein aur haath dena — magar safely. Har cheez
 | 13.0 | Probes: UIA / VS Code accessibility / OCR / Win32 input — `--probe` | **ho gaya** |
 | 13.0b | Housekeeping: `core/redact.py`, repo hygiene (`scripts/check_repo.py`), hotkey conflict UX, `core/capabilities.py` | **ho gaya** |
 | 13.1 | VS Code approval settings tool (`tools/vscode.py`, `core/jsonc.py`, JSONC-safe edit) | **ho gaya** |
+| 13.1b | Enable the readers (`uiautomation`, `rapidocr`, status in `capabilities.json`, `--probe --vscode-tree`) | **ho gaya** |
 | 13.2 | Screen reader layer (`core/uia.py`, `core/ocr.py`, `screen_read/find/click`) | pending |
 | 13.3 | Approval Guard (prompt-text policy engine, rules file, rate limit, kill switch) | pending |
 | 13.4 | File index (SQLite FTS5, incremental, deny-list) | pending |
@@ -230,3 +231,44 @@ duplicate keys, large file, set/remove/roundtrip, errors) + `tests/test_vscode.p
 (paths, profiles, refusals, dry-run exact diff, apply comments/backup byte-identical,
 restore byte-identical, reset only-Buddy-keys + roundtrip, secrets pre-flight, show redaction,
 selftest, RuleBrain phrases/refusals, risk levels) → suite **318 → 384**.
+
+## Step 13.1b — Enable the readers
+
+Project interpreter (`py -3.11`) mein free packages install kiye:
+`uiautomation 2.0.29` (+ `comtypes 1.5.0`), `rapidocr-onnxruntime 1.4.4` (+ `onnxruntime 1.32.0`,
+`opencv-python 5.1.0.95`, `shapely`, `pyclipper`, `flatbuffers`).
+
+### Live probe result (is PC par)
+- **UIA — works.** COM policy ne block nahi kiya: `uiautomation package ok`, `uia tree ok`,
+  `button by name ok`. (Foreground explorer.exe ka tree 0 named elements tha — koi active app
+  window nahi thi; VS Code ka tree `--probe --vscode-tree` se dekho.)
+- **OCR — on-demand.** `ocr run`: 53 lines, **14.3s** (pehli dafa model load ke saath) —
+  `OCR_SLOW_SEC = 6.0` se upar, is liye status `on-demand` (sirf zaroorat par; downscale/region-only).
+- **keyboard — works.** `SendInput` callable, process normal.
+- **VS Code:** `Code.exe` version **1.151.0.0**; `editor.accessibilitySupport` set nahi →
+  dry-run diff tool se dekho, apply **aap** karo (ledger T6).
+- Chuna gaya layer: **uia**; `memory/capabilities.json` mein `status` block:
+  `{"uia": {"status": "works", ...}, "ocr": {"status": "on-demand", "reason": "53 lines, 14.3s"},
+  "keyboard": {"status": "works", ...}}`.
+
+### Kya add hua
+- `core/capabilities.py`: `layer_status(report)` (works | blocked | missing | on-demand | unknown
+  + waja), `remember()` ab `status` bhi save karta hai, `state(layer)`, `blocked(layer)`
+  (blocked/missing layer dobara try na ho — "stop retrying"). OCR slow threshold: `OCR_SLOW_SEC`
+  (6s) / `OCR_SLOW_MB` (400MB) → `on-demand`.
+- `core/probe.py`: `probe_vscode_tree(has, load, windows, root_fn)` — VS Code ki khuli window ke
+  UIA tree (BFS, max 400 nodes) mein chat/approval jaisa text/button dhoondta hai; naam redact
+  hote hain; HAAN/NAHI + hint deta hai. `summary_lines` ab blocked/missing ki waja aur OCR ka
+  time dikhata hai.
+- `main.py`: `python main.py --probe --vscode-tree` (probe + tree check).
+- `tools/vscode.py`: `vscode_accessibility_preview` (SAFE) — `editor.accessibilitySupport: "on"`
+  ka dry-run diff (13.1 patcher se), kuch likhta nahi; RuleBrain: "vscode accessibility dikhao" /
+  "accessibility preview" / "vscode accessibility on karo" → sirf preview + T6 ka zikr.
+- `core/redact.py`: `kv` detector ka separator ab same-line (`[ \t]*[:=][ \t]*`) aur Python
+  keywords (`return`, `continue`, ...) harmless — code lines (`confirm_secrets:` + next line
+  `return`) false positive nahi dete.
+- `docs/USER_TODO.md` — T1–T11 ledger (secrets rotate, hotkey, auto_allow, safe-dev apply,
+  Cline/Claude modes, accessibility "on", rules review, live test, index, bridge, fix loop).
+- Tests: `tests/test_readers.py` 32 (layer status works/blocked/missing/on-demand/unknown,
+  capabilities state/blocked, vscode tree fake/fake-blocked/redaction/max-nodes, summary lines,
+  accessibility preview diff/CRLF/no-write, RuleBrain, `--probe --vscode-tree`) → suite **384 → 416**.

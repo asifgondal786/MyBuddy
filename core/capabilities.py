@@ -7,6 +7,7 @@ ise taaza karta hai. `capability_override` (config) sirf testing ke liye hai.
 from __future__ import annotations
 
 import json
+import re
 import time
 from pathlib import Path
 
@@ -15,6 +16,9 @@ from core.config import ROOT, cfg
 LAYERS = ("uia", "ocr", "keyboard")
 _RANK = {"none": 0, "keyboard": 1, "ocr": 2, "uia": 3}
 _FILE = ROOT / "memory" / "capabilities.json"
+# OCR itna slow/bhaari ho to "on-demand only" (13.1b)
+OCR_SLOW_SEC = 6.0
+OCR_SLOW_MB = 400.0
 
 _cache: dict | None = None
 
@@ -38,12 +42,57 @@ def reset_cache() -> None:
     _cache = None
 
 
+def _ocr_slow(detail: str) -> bool:
+    """'12 lines, 7.4s, RAM +450MB' -> slow/bhaari?"""
+    m = re.search(r"([\d.]+)s", detail or "")
+    sec = float(m.group(1)) if m else 0.0
+    r = re.search(r"RAM \+(\d+)MB", detail or "")
+    mb = float(r.group(1)) if r else 0.0
+    return sec > OCR_SLOW_SEC or mb > OCR_SLOW_MB
+
+
+def layer_status(report) -> dict[str, dict[str, str]]:
+    """Har layer ka status: works | blocked | missing | on-demand | unknown + waja (13.1b)."""
+    checks = list(getattr(report, "checks", []) or [])
+    by = {(c.area, c.name): c for c in checks}
+    out: dict[str, dict[str, str]] = {}
+
+    pkg = by.get(("UIA", "uiautomation package"))
+    tree = by.get(("UIA", "uia tree"))
+    if pkg is not None and pkg.status == "missing":
+        out["uia"] = {"status": "missing", "reason": pkg.detail or "pip install uiautomation"}
+    elif tree is not None and tree.status == "ok":
+        out["uia"] = {"status": "works", "reason": tree.detail}
+    else:
+        bad = next((c for c in checks if c.area == "UIA" and c.status in ("blocked", "missing", "warn", "skip")), None)
+        status = bad.status if bad is not None and bad.status == "blocked" else "unknown"
+        out["uia"] = {"status": status, "reason": (bad.detail if bad else "koi active window nahi / pata nahi")}
+
+    opkg = by.get(("OCR", "rapidocr package"))
+    run = by.get(("OCR", "ocr run"))
+    if opkg is not None and opkg.status == "missing":
+        out["ocr"] = {"status": "missing", "reason": opkg.detail or "pip install rapidocr-onnxruntime"}
+    elif run is not None and run.status == "ok":
+        slow = _ocr_slow(run.detail)
+        out["ocr"] = {"status": "on-demand" if slow else "works", "reason": run.detail}
+    elif run is not None and run.status == "blocked":
+        out["ocr"] = {"status": "blocked", "reason": run.detail}
+    else:
+        out["ocr"] = {"status": "unknown", "reason": (run.detail if run else "packages ke bagair nahi chalta")}
+
+    send = by.get(("input", "SendInput"))
+    out["keyboard"] = {"status": "works" if send is not None and send.status == "ok" else "blocked",
+                       "reason": (send.detail if send else "Windows only")}
+    return out
+
+
 def remember(report, path: str | Path | None = None) -> dict:
     """Probe ke Report se cache + file bhar do (probe dobara chalaye bagair)."""
     global _cache
     info = {
         "layer": getattr(report, "chosen", "none") or "none",
         "layers": list(getattr(report, "layers", []) or []),
+        "status": layer_status(report),
         "checked": _now(),
     }
     _cache = info
@@ -100,6 +149,19 @@ def info(path: str | Path | None = None) -> dict:
 
 def current_layer(path: str | Path | None = None) -> str:
     return str(info(path).get("layer") or "none")
+
+
+def state(layer: str, path: str | Path | None = None) -> dict[str, str]:
+    """Ek layer ka {"status", "reason"} — cache se (purani file mein status na ho to unknown)."""
+    st = info(path).get("status")
+    if isinstance(st, dict) and isinstance(st.get(layer), dict):
+        return {"status": str(st[layer].get("status", "unknown")), "reason": str(st[layer].get("reason", ""))}
+    return {"status": "unknown", "reason": "probe dobara chalao (--probe)"}
+
+
+def blocked(layer: str, path: str | Path | None = None) -> bool:
+    """Layer missing/blocked hai? (phir usay dobara try mat karo — 13.1b)"""
+    return state(layer, path).get("status") in ("blocked", "missing")
 
 
 def at_least(needed: str, layer: str | None = None) -> bool:

@@ -224,6 +224,29 @@ def secret_warning(names: list[str]) -> str:
             "[!] Settings Sync on ho to yeh file cloud par copy hoti hai — secrets settings.json mein na rakho.")
 
 
+# ---------------------------------------------------------------- accessibility preview (13.1b)
+A11Y_SETTING = "editor.accessibilitySupport"
+
+
+def accessibility_preview() -> tuple[str, str, list[str]]:
+    """`editor.accessibilitySupport: "on"` ka dry-run diff — kuch likhta nahi (UIA ke liye, T6)."""
+    p = settings_path()
+    if p is None:
+        return "", "", ["VS Code settings ka path nahi mila (APPDATA / vscode_settings_path)."]
+    old = read_settings(p)
+    try:
+        if jsonc.get(old, A11Y_SETTING) == "on":
+            return old, "", ['Pehle se "on" hai — koi change nahi.']
+        new = jsonc.set_values(old, {A11Y_SETTING: "on"})
+    except jsonc.JsoncError as e:
+        return old, "", [f"settings.json JSONC galat hai: {e}"]
+    notes = ["Kuch likha nahi gaya — yeh sirf preview hai (dry-run).",
+             'Apply khud karo: settings.json mein "editor.accessibilitySupport": "on" daalo (ya T6 follow karo), '
+             "phir VS Code restart karo.",
+             "Yeh UIA (13.2) ke liye chahiye taake chat panel ka tree mile — Buddy isay khud nahi badalta."]
+    return old, redact(unified_diff(old, new, p.name)), notes
+
+
 # ---------------------------------------------------------------- tools
 @register
 class VscodeSettingsShow(Tool):
@@ -450,3 +473,25 @@ class VscodeApprovalsSelftest(Tool):
             "5. Rule badalna ho: memory/approval_profiles.json edit karo, phir 'vscode approvals set karo' dobara.",
         ]
         return Result.success("\n".join(lines))
+
+
+@register
+class VscodeAccessibilityPreview(Tool):
+    name = "vscode_accessibility_preview"
+    description = ("editor.accessibilitySupport: \"on\" ka dry-run diff dikhata hai (kuch likhta nahi) — "
+                   "UIA tree ke liye, T6.")
+    risk_level = Risk.SAFE
+    args_schema = {}
+
+    def run(self):
+        p = settings_path()
+        if p is None:
+            return Result.failure("VS Code settings ka path nahi mila (APPDATA / vscode_settings_path).")
+        if not p.is_file():
+            return Result.failure(f"VS Code settings file nahi mili: {p}")
+        _old, diff, notes = accessibility_preview()
+        lines = [f"VS Code settings: {p}", f'Key: {A11Y_SETTING} = "on"']
+        if diff:
+            lines.append(diff.rstrip("\n"))
+        lines += notes
+        return Result.success("\n".join(lines), changed=bool(diff))

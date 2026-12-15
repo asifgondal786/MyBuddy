@@ -22,6 +22,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from core.redact import redact
+
 STATUS_MARK = {"ok": "[ok]", "missing": "[--]", "blocked": "[!!]", "warn": "[! ]", "skip": "[..]"}
 
 _ACCESS_RE = re.compile(r'"editor\.accessibilitySupport"\s*:\s*"(\w+)"')
@@ -488,10 +490,91 @@ def summary_lines(report: Report) -> list[tuple[bool | None, str, str]]:
     label = {"uia": "UIA (app tree)", "ocr": "OCR (screen text)", "keyboard": "keyboard (SendInput)"}
     hint = {"uia": "pip install uiautomation", "ocr": "pip install rapidocr-onnxruntime",
             "keyboard": "Windows only"}
-    rows = [(True if have[l] else None, label[l], "chalti hai" if have[l] else hint[l])
-            for l in ("uia", "ocr", "keyboard")]
+    rows: list[tuple[bool | None, str, str]] = []
+    area_of = {"uia": "UIA", "ocr": "OCR", "keyboard": "input"}
+    for l in ("uia", "ocr", "keyboard"):
+        if have[l]:
+            extra = ""
+            if l == "ocr":
+                run = next((c for c in report.checks if c.area == "OCR" and c.name == "ocr run"), None)
+                extra = f" ({run.detail})" if run else ""
+            rows.append((True, label[l], "chalti hai" + extra))
+        else:
+            bad = next((c for c in report.checks if c.area == area_of[l] and c.status in ("blocked", "missing")), None)
+            rows.append((None, label[l], f"{bad.status}: {bad.detail}" if bad else hint[l]))
     for c in report.checks:
         if c.area == "VSCode" and c.name == "accessibilitySupport":
             rows.append((True if c.status == "ok" else None, "VS Code accessibility", c.detail))
     rows.append((report.chosen != "none", "chuna gaya layer", report.chosen))
     return rows
+
+
+# ---------------------------------------------------------------- VS Code tree (13.1b)
+_TREE_KEYWORDS = ("chat", "copilot", "allow", "approve", "run", "accept", "reject", "keep", "undo",
+                  "claude", "cline", "agent", "ask", "edit", "terminal", "continue")
+
+
+def _walk_tree(root, max_nodes: int = 400, max_depth: int = 12) -> list[tuple[str, str]]:
+    """BFS: (name, control_type) — uiautomation controls ke GetChildren se."""
+    out: list[tuple[str, str]] = []
+    queue: list[tuple[Any, int]] = [(root, 0)]
+    while queue and len(out) < max_nodes:
+        node, depth = queue.pop(0)
+        try:
+            name = str(getattr(node, "Name", "") or "")
+            ctype = str(getattr(node, "ControlTypeName", "") or type(node).__name__)
+        except Exception:
+            continue
+        if name:
+            out.append((name, ctype))
+        if depth >= max_depth:
+            continue
+        try:
+            kids = list(node.GetChildren() or [])
+        except Exception:
+            kids = []
+        queue.extend((k, depth + 1) for k in kids)
+    return out
+
+
+def _code_windows() -> list[tuple[int, str]]:
+    try:
+        from core import win32
+
+        return [(w.hwnd, w.title) for w in win32.list_windows()
+                if w.process.lower() in ("code.exe", "code - insiders.exe")]
+    except Exception:
+        return []
+
+
+def probe_vscode_tree(has: Callable[[str], bool] = have_module, load: Callable[[str], Any] = _load,
+                      windows: Callable[[], list[tuple[int, str]]] | None = None,
+                      root_fn: Callable[[int], Any] | None = None, max_nodes: int = 400) -> list[str]:
+    """VS Code ki khuli window ke UIA tree mein chat panel ke text/button dikhte hain? (sirf report)"""
+    if not has("uiautomation"):
+        return ["UIA package nahi (pip install uiautomation) — tree nahi padha ja sakta."]
+    try:
+        mod = load("uiautomation")
+    except Exception as e:
+        return [f"UIA load nahi hua (blocked): {type(e).__name__}: {e}"]
+    wins = (windows or _code_windows)()
+    if not wins:
+        return ["VS Code ki koi window khuli nahi — VS Code kholo, Copilot Chat panel kholo, phir dobara."]
+    get_root = root_fn or (lambda hwnd: mod.ControlFromHandle(hwnd))
+    lines: list[str] = []
+    for hwnd, title in wins[:3]:
+        try:
+            nodes = _walk_tree(get_root(hwnd), max_nodes=max_nodes)
+        except Exception as e:
+            lines.append(f"'{title[:40]}': tree nahi mila — {type(e).__name__}: {e}")
+            continue
+        names = [redact(n) for n, _ in nodes]
+        hits = sorted({n[:60] for n in names if any(k in n.lower() for k in _TREE_KEYWORDS)})
+        lines.append(f"'{title[:40]}': {len(nodes)} named elements")
+        if hits:
+            lines.append("  chat/approval jaisa text: " + "; ".join(hits[:8]) + (" …" if len(hits) > 8 else ""))
+            lines.append("  chat panel ke naam tree mein dikh rahe hain: HAAN")
+        else:
+            lines.append("  chat/approval jaisa koi naam nahi mila — editor.accessibilitySupport \"on\" karo, "
+                         "VS Code restart karo, phir dobara.")
+    return lines

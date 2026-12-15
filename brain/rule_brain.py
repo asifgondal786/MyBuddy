@@ -204,6 +204,9 @@ RULES: list[tuple[str, object]] = [
      r"(?: on karo| chalu karo| chalao| lagao| set karo| kar do)?",
      lambda m, t: Action("say", {"text": VSCODE_REFUSAL})),
 
+    (r"(?:vscode )?accessibility(?: support)?(?: (?:ka )?(?:diff|preview|dry[- ]?run|on|set))?"
+     r"(?: dikhao| batao| karo| chahiye)?", _opt("vscode_accessibility_preview")),
+
     # ---- eyes (Phase 13.0) ---- (start/stop se pehle, warna "probe chalao" app kholega)
     (r"(?:probe chalao|probe dikhao|eyes probe|eyes check(?: karo)?|dekhne wali layers? check karo)",
      _opt("eyes_probe")),

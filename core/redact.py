@@ -32,11 +32,14 @@ _TOKENS: list[tuple[str, re.Pattern]] = [
     ("url_creds", re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://[^/\s:@]+):([^/\s@]+)@")),
     ("kv", re.compile(
         r"""(?im)(?P<q1>["']?)\b(?P<key>[A-Za-z0-9_.\-]*(?:token|secret|password|passwd|api[_-]?key|apikey"""
-        r"""|access[_-]?key|private[_-]?key|auth)[A-Za-z0-9_.\-]*)(?P=q1)(?P<sep>\s*[:=]\s*)(?P<q2>["']?)"""
+        r"""|access[_-]?key|private[_-]?key|auth)[A-Za-z0-9_.\-]*)(?P=q1)(?P<sep>[ \t]*[:=][ \t]*)(?P<q2>["']?)"""
         r"""(?P<val>[^\s"',;]{6,})(?P=q2)""")),
 ]
 
-_HARMLESS = re.compile(r"(?i)^(true|false|null|none|yes|no|\d+(\.\d+)?|\[\]|\{\}|\$\{.*\})$")
+_HARMLESS = re.compile(
+    r"(?i)^(true|false|null|none|yes|no|\d+(\.\d+)?|\[\]|\{\}|\$\{.*\}"
+    r"|return|continue|break|pass|raise|yield|await|import|from|def|class|else|elif|try|except"
+    r"|finally|with|lambda|assert|del|global|nonlocal|while|for|if|not|and|or|in|is)$")
 # Code/expression jaisi value secret nahi hoti (jaise `tokens = tokenize(rest)`).
 _CODEY = re.compile(r"[()\[\]]|^(?:self|os|cfg|sys)\.")
 
