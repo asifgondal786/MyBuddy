@@ -1,7 +1,7 @@
 """Buddy entry point. Local PC only — ek hi command, sab kuch yahan se.
 
 Window (default) ek control panel hai: Home, Tools, Projects, Routines, Memory,
-Voice, Settings — 48 tools form se chalte hain, terminal ki zaroorat nahi.
+Voice, Settings — 53 tools form se chalte hain, terminal ki zaroorat nahi.
 Desktop se kholna ho to "Buddy.bat" par double-click karo.
 
   python main.py                      -> control panel (password, On/Off, tray, hotkey)

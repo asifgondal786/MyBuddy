@@ -77,6 +77,60 @@ class TestSensitiveKeys(unittest.TestCase):
         self.assertEqual(redact_obj({"password": ""}), {"password": ""})
 
 
+class TestPairShape(unittest.TestCase):
+    """VS Code jaisi pair-shape: {"name": "<sensitive naam>", "value": "..."}."""
+
+    def test_pair_string_redact(self):
+        s = '{"name": "ANTHROPIC_AUTH_TOKEN", "value": "dummy-not-real"}'
+        out = redact(s)
+        self.assertNotIn("dummy-not-real", out)
+        self.assertIn(MASK, out)
+        self.assertIn("ANTHROPIC_AUTH_TOKEN", out)  # naam rehta hai, value nahi
+
+    def test_pair_reverse_order(self):
+        s = '{"value": "plainvalue", "name": "db_password"}'
+        self.assertNotIn("plainvalue", redact(s))
+
+    def test_pair_non_sensitive_untouched(self):
+        s = '{"name": "editor.fontSize", "value": "14"}'
+        self.assertEqual(redact(s), s)
+
+    def test_pair_empty_value_untouched(self):
+        s = '{"name": "api_key", "value": ""}'
+        self.assertEqual(redact(s), s)
+
+    def test_pair_find_secrets_kind_line_name(self):
+        text = '{\n  "env": {\n    {"name": "ANTHROPIC_AUTH_TOKEN", "value": "dummy-not-real"}\n  }\n}'
+        hits = find_secrets(text)
+        self.assertTrue(any(h.kind == "pair" and h.line == 3 and h.name == "ANTHROPIC_AUTH_TOKEN"
+                            for h in hits), hits)
+        self.assertNotIn("dummy-not-real", repr(hits))
+
+    def test_pair_token_kind_no_duplicate(self):
+        with mock.patch.object(R, "_TOKENS", DEMO):
+            hits = find_secrets('{"name": "MY_TOKEN", "value": "DEMO-1234"}')
+        self.assertEqual([(h.kind, h.name) for h in hits], [("demo", "MY_TOKEN")])
+
+    def test_pair_token_value_redacted(self):
+        with mock.patch.object(R, "_TOKENS", DEMO):
+            out = redact('{"name": "MY_TOKEN", "value": "DEMO-1234"}')
+        self.assertNotIn("DEMO-1234", out)
+        self.assertIn(MASK, out)
+
+    def test_pair_obj_dict(self):
+        out = redact_obj({"name": "ANTHROPIC_AUTH_TOKEN", "value": "dummy-not-real"})
+        self.assertEqual(out["name"], "ANTHROPIC_AUTH_TOKEN")
+        self.assertEqual(out["value"], MASK + ":key")
+
+    def test_pair_obj_non_sensitive(self):
+        d = {"name": "editor.tabSize", "value": "4"}
+        self.assertEqual(redact_obj(d), d)
+
+    def test_pair_obj_nested_list(self):
+        out = redact_obj({"env": [{"name": "api_key", "value": "zzz"}]})
+        self.assertEqual(out["env"][0]["value"], MASK + ":key")
+
+
 class TestWiring(unittest.TestCase):
     """Redaction asli outputs mein lagti hai: audit, read_file, search_in_files."""
 

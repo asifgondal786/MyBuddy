@@ -41,6 +41,12 @@ DEFAULTS: dict[str, Any] = {
     "capability_override": "",
     # Phase 13: redact ke upar extra regex (apne secrets ke liye)
     "redact_extra_patterns": [],
+    # Phase 13: deny_read ke upar extra globs (defaults hamesha lagte hain)
+    "deny_read": [],
+    # Phase 13.1: VS Code settings.json (khali = %APPDATA%\Code\User\settings.json dhoondo)
+    "vscode_settings_path": "",
+    # Phase 13.1: approval profiles file (safe-dev default isme banta hai, aap edit kar sakte ho)
+    "approval_profiles_file": "memory/approval_profiles.json",
 }
 
 

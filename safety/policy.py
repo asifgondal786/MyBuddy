@@ -84,6 +84,8 @@ def decide(tool, args: dict, risk: Risk) -> Decision:
         if val is None:
             continue
         p = cfg.user_path(val)
+        if tool.sandbox_exempt(args):
+            continue
         if not cfg.is_within_allowed(p):
             roots = ", ".join(str(r) for r in cfg.allowed_roots) or "(koi nahi)"
             return Decision(False, reason=f"Path allowed folders ke bahar hai: {p}. Allowed: {roots}")

@@ -134,6 +134,12 @@ def _opt(name: str):
     return lambda m, t: Action(name, {})
 
 
+VSCODE_REFUSAL = (
+    "Refuse: global auto-approve / Bypass Approvals / Autopilot on nahi karta — is se har tool/command "
+    "bina poochhe chalne lagta hai. 'safe-dev' profile use karo: 'vscode approvals set karo'."
+)
+
+
 def _slug(text: str, words: int = 3) -> str:
     bits = re.findall(r"[a-z0-9]+", text.lower())[:words]
     return "-".join(bits) or "note"
@@ -178,6 +184,25 @@ RULES: list[tuple[str, object]] = [
      lambda m, t: Action("project_health", {"name": m.group("name")} if m.group("name") else {})),
     (r"project add (?P<name>[\w.-]+) (?P<path>.+)",
      lambda m, t: Action("project_add", {"name": m.group("name"), "path": _q(m.group("path"))})),
+
+    # ---- VS Code approvals (Phase 13.1) ---- (eyes/start se pehle)
+    (r"(?:vscode|vs code|code) (?:ki |ke )?(?:approval|approvals|auto[- ]?approve)(?: settings)?"
+     r"(?: dikhao| show| batao| kya hai| check karo)", _opt("vscode_settings_show")),
+    (r"(?:vscode|vs code|code) (?:ki |ke )?(?:approval|approvals|auto[- ]?approve)(?: settings)?"
+     r"(?: set karo| set kar do| laga do| lagao| apply karo| chalu karo)",
+     lambda m, t: Action("vscode_approvals_apply",
+                         {"profile": "safe-dev", "dry_run": False, "confirm_secrets": True})),
+    (r"(?:vscode|vs code|code) (?:ki |ke )?(?:approval|approvals|auto[- ]?approve)(?: settings)?"
+     r"(?: wapas karo| wapas le lo| reset karo| hatao| undo karo| remove karo)",
+     _opt("vscode_approvals_reset")),
+    (r"(?:vscode )?approvals? (?:ka )?(?:selftest|test) (?:batao|dikhao|chalao)|vscode approvals test",
+     _opt("vscode_approvals_selftest")),
+    (r"(?:vscode|vs code|code) (?:me(?:in)? )?(?:sab|sari|saari|global|poori|all)(?: kuch)?"
+     r"(?: commands| tools| cheezein)? (?:auto[- ]?approve|approve)(?: kar do| kardo| karo| on karo| chalu karo)?",
+     lambda m, t: Action("say", {"text": VSCODE_REFUSAL})),
+    (r"(?:(?:vscode|vs code|code) (?:me(?:in)? )?)?(?:bypass approvals?|autopilot)"
+     r"(?: on karo| chalu karo| chalao| lagao| set karo| kar do)?",
+     lambda m, t: Action("say", {"text": VSCODE_REFUSAL})),
 
     # ---- eyes (Phase 13.0) ---- (start/stop se pehle, warna "probe chalao" app kholega)
     (r"(?:probe chalao|probe dikhao|eyes probe|eyes check(?: karo)?|dekhne wali layers? check karo)",

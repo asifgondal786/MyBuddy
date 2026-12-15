@@ -31,14 +31,20 @@ _TOKENS: list[tuple[str, re.Pattern]] = [
     ("bearer", re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._\-]{12,}")),
     ("url_creds", re.compile(r"(?i)\b([a-z][a-z0-9+.\-]*://[^/\s:@]+):([^/\s@]+)@")),
     ("kv", re.compile(
-        r"""(?im)\b([A-Za-z0-9_.\-]*(?:token|secret|password|passwd|api[_-]?key|apikey"""
-        r"""|access[_-]?key|private[_-]?key|auth)[A-Za-z0-9_.\-]*)(\s*[:=]\s*)(["']?)"""
-        r"""([^\s"',;]{6,})\3""")),
+        r"""(?im)(?P<q1>["']?)\b(?P<key>[A-Za-z0-9_.\-]*(?:token|secret|password|passwd|api[_-]?key|apikey"""
+        r"""|access[_-]?key|private[_-]?key|auth)[A-Za-z0-9_.\-]*)(?P=q1)(?P<sep>\s*[:=]\s*)(?P<q2>["']?)"""
+        r"""(?P<val>[^\s"',;]{6,})(?P=q2)""")),
 ]
 
 _HARMLESS = re.compile(r"(?i)^(true|false|null|none|yes|no|\d+(\.\d+)?|\[\]|\{\}|\$\{.*\})$")
 # Code/expression jaisi value secret nahi hoti (jaise `tokens = tokenize(rest)`).
 _CODEY = re.compile(r"[()\[\]]|^(?:self|os|cfg|sys)\.")
+
+# VS Code jaisi pair-shape: name = env var ka naam, value = uski value (dono string fields).
+_PAIR = re.compile(
+    r'("name"\s*:\s*")(?P<name>[^"\\]{1,120})("(?:\s*,\s*)?"value"\s*:\s*")(?P<val>[^"]*)(")')
+_PAIR_REV = re.compile(
+    r'("value"\s*:\s*")(?P<val>[^"]*)("(?:\s*,\s*)?"name"\s*:\s*")(?P<name>[^"\\]{1,120})(")')
 
 _SENSITIVE_SUB = (
     "apikey", "secret", "password", "passwd", "passphrase", "credential",
@@ -54,11 +60,12 @@ _BENIGN = {
 
 @dataclass(frozen=True)
 class SecretHit:
-    """Kahan secret mila — value NAHI (woh kabhi bahar nahi jati)."""
+    """Kahan secret mila — value NAHI (woh kabhi bahar nahi jati). `name` = key/pair ka naam."""
 
     kind: str
     line: int
     col: int
+    name: str = ""
 
 
 def _extra() -> tuple[re.Pattern, ...]:
@@ -109,14 +116,40 @@ def _replace(m: re.Match, kind: str) -> str:
     if kind == "bearer":
         return f"{m.group(1)} {MASK}"
     if kind == "kv":
-        value = m.group(4)
-        if not is_sensitive_key(m.group(1)) or _HARMLESS.match(value) or _CODEY.search(value):
+        value = m.group("val")
+        if not is_sensitive_key(m.group("key")) or _HARMLESS.match(value) or _CODEY.search(value):
             return text
         if value.startswith(MASK):
             return text
-        q = m.group(3)
-        return f"{m.group(1)}{m.group(2)}{q}{MASK}{q}"
+        q1, q2 = m.group("q1"), m.group("q2")
+        return f"{q1}{m.group('key')}{q1}{m.group('sep')}{q2}{MASK}{q2}"
     return f"[REDACTED:{kind}]"
+
+
+def _pairs(text: str) -> list[tuple[str, int, int]]:
+    """(name, val_start, val_end) — {"name": ..., "value": ...} wali shapes."""
+    out: list[tuple[str, int, int]] = []
+    for m in _PAIR.finditer(text):
+        out.append((m.group("name"), m.start("val"), m.end("val")))
+    for m in _PAIR_REV.finditer(text):
+        out.append((m.group("name"), m.start("val"), m.end("val")))
+    return out
+
+
+def _redact_pairs(text: str) -> str:
+    """Pair ka `name` sensitive ho to uski `value` mask kar do (chahe value ka shape kuch bhi ho)."""
+
+    def repl(m: re.Match) -> str:
+        name = m.group("name")
+        val = m.group("val")
+        if not val or val.startswith(MASK) or not is_sensitive_key(name):
+            return m.group(0)
+        whole = m.group(0)
+        vs = m.start("val") - m.start()
+        ve = m.end("val") - m.start()
+        return whole[:vs] + MASK + whole[ve:]
+
+    return _PAIR_REV.sub(repl, _PAIR.sub(repl, text))
 
 
 def redact(text: str) -> str:
@@ -126,40 +159,88 @@ def redact(text: str) -> str:
     out = text
     for kind, pat in _all_patterns():
         out = pat.sub(lambda m, k=kind: _replace(m, k), out)
-    return out
+    return _redact_pairs(out)
 
 
 def find_secrets(text: str) -> list[SecretHit]:
-    """Konsi line par kaunsa secret jaisa pattern hai (value ke bagair)."""
+    """Konsi line par kaunsa secret jaisa pattern hai (value ke bagair, naam ke saath)."""
     if not isinstance(text, str) or not text:
         return []
     hits: list[SecretHit] = []
+    pairs = _pairs(text)
+
+    def pair_for(pos: int) -> str:
+        for pname, vs, ve in pairs:
+            if vs <= pos < ve:
+                return pname
+        return ""
+
     for kind, pat in _all_patterns():
         for m in pat.finditer(text):
             if kind == "kv":
-                value = m.group(4)
-                if not is_sensitive_key(m.group(1)) or _HARMLESS.match(value) or _CODEY.search(value):
+                value = m.group("val")
+                if not is_sensitive_key(m.group("key")) or _HARMLESS.match(value) or _CODEY.search(value):
                     continue
             start = m.start()
             line = text.count("\n", 0, start) + 1
             col = start - (text.rfind("\n", 0, start) + 1) + 1
-            hits.append(SecretHit(kind, line, col))
+            name = m.group("key") if kind == "kv" else pair_for(start)
+            hits.append(SecretHit(kind, line, col, name))
+
+    # Sensitive naam wale pair jinki value kisi token pattern se match nahi hui.
+    for pname, vs, ve in pairs:
+        if not is_sensitive_key(pname) or text[vs:ve].startswith(MASK):
+            continue
+        if any(vs <= h_pos < ve for h_pos in _hit_offsets(text, hits)):
+            continue
+        line = text.count("\n", 0, vs) + 1
+        col = vs - (text.rfind("\n", 0, vs) + 1) + 1
+        hits.append(SecretHit("pair", line, col, pname))
+
     hits.sort(key=lambda h: (h.line, h.col))
     return hits
+
+
+def _hit_offsets(text: str, hits: list[SecretHit]) -> list[int]:
+    """Hit (line, col) ko wapas offset mein badlo — pair cover check ke liye."""
+    lines = text.split("\n")
+    starts = []
+    acc = 0
+    for ln in lines:
+        starts.append(acc)
+        acc += len(ln) + 1
+    out = []
+    for h in hits:
+        if 1 <= h.line <= len(starts):
+            out.append(starts[h.line - 1] + h.col - 1)
+    return out
 
 
 def has_secret(text: str) -> bool:
     return bool(find_secrets(text))
 
 
+def _pair_dict(d: dict) -> str:
+    """{"name": ..., "value": ...} shape ho to sensitive naam wale pair ka naam wapas."""
+    nm = d.get("name")
+    if isinstance(nm, str) and "value" in d and is_sensitive_key(nm):
+        return nm
+    return ""
+
+
 def redact_obj(value: Any, key: str = "") -> Any:
-    """dict/list ko recursively redact karo; secret-naam wali key ki value mask."""
+    """dict/list ko recursively redact karo; secret-naam wali key ya sensitive pair ki value mask."""
     if key and is_sensitive_key(key):
         if value in (None, "", [], {}):
             return value
         return f"{MASK}:key"
     if isinstance(value, dict):
-        return {k: redact_obj(v, str(k)) for k, v in value.items()}
+        out = {k: redact_obj(v, str(k)) for k, v in value.items()}
+        if _pair_dict(value):
+            v = value.get("value")
+            if v not in (None, "", [], {}):
+                out["value"] = f"{MASK}:key"
+        return out
     if isinstance(value, (list, tuple)):
         return [redact_obj(v) for v in value]
     if isinstance(value, str):

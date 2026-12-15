@@ -10,7 +10,7 @@ Buddy ko apps ke **andar** aankhein aur haath dena — magar safely. Har cheez
 |---|---|---|
 | 13.0 | Probes: UIA / VS Code accessibility / OCR / Win32 input — `--probe` | **ho gaya** |
 | 13.0b | Housekeeping: `core/redact.py`, repo hygiene (`scripts/check_repo.py`), hotkey conflict UX, `core/capabilities.py` | **ho gaya** |
-| 13.1 | VS Code approval settings tool (`tools/vscode.py`, JSONC-safe edit) | agla |
+| 13.1 | VS Code approval settings tool (`tools/vscode.py`, `core/jsonc.py`, JSONC-safe edit) | **ho gaya** |
 | 13.2 | Screen reader layer (`core/uia.py`, `core/ocr.py`, `screen_read/find/click`) | pending |
 | 13.3 | Approval Guard (prompt-text policy engine, rules file, rate limit, kill switch) | pending |
 | 13.4 | File index (SQLite FTS5, incremental, deny-list) | pending |
@@ -115,12 +115,21 @@ report printing, `eyes_probe` tool aur RuleBrain ("probe chalao").
    URL credentials (`scheme://user:pass@host`), aur generic `KEY=value` / `"key": "value"`
    (sirf jab key ka naam sensitive ho — `max_tokens: 4096` ya `password = self.pw.get()`
    jaisi harmless/code values nahi chhupati). `config.redact_extra_patterns` se apne regex.
-   - `redact(text)`, `redact_obj(dict)` (secret-naam wali key ki value mask),
-     `find_secrets(text)` (sirf kind+line+col — value kabhi nahi), `has_secret`.
+   - `redact(text)`, `redact_obj(dict)` (secret-naam wali key ki value mask; VS Code jaisi
+     pair-shape `{"name": "<sensitive naam>", "value": "..."}` mein bhi), `find_secrets(text)`
+     (sirf kind+line+col+naam — value kabhi nahi), `has_secret`. Quoted JSON keys
+     (`"MY_API_KEY": "..."`) bhi pakde jate hain.
    - Lagta hai: audit log (args + detail), `read_file` output, `search_in_files` snippet,
      panel ka result box, window ka Activity log.
-   - Live check: asli VS Code `settings.json` (47 lines) par 1 hit (`openai`, line 18) mila
-     aur redact ke baad 0.
+   - Live check: asli VS Code `settings.json` (48 lines) par `find_secrets` ne line 18 par
+     kind `openai`, naam `ANTHROPIC_AUTH_TOKEN` pakra (pair-shape) — redact ke baad 0 hits.
+     Quoted-key fix ke baad `cline.openAiApiKey` bhi naam ke taur par aata hai (value kabhi
+     print nahi hoti).
+   - `core/deny.py` (`deny_read`): defaults `.env*`, `*.pem`, `*.key`, `id_rsa*`, `.ssh/**`,
+     `.aws/**`, `*secret*`, `*password*`, `*credentials*`, `settings.json` — `read_file` aur
+     `search_in_files` inhe chhoote hi nahi (search skip karta hai, `skipped` data mein).
+     Config `deny_read` se extra globs. Exception: `settings.json` sirf `tools/vscode.py`
+     padhta hai (redact ke saath).
 2. **Repo hygiene** — `scripts/check_repo.py` + `--doctor` ka **Repo** section:
    - `.gitignore` mein `backups/`, `memory/*`, `logs/*`, `*.db`, `*.db-wal`, `*.db-shm`,
      `*.sqlite`, `screenshots/`, `approval_journal*`, `fix_loop_journal*`, `*.lnk`.
@@ -135,5 +144,89 @@ report printing, `eyes_probe` tool aur RuleBrain ("probe chalao").
    `at_least(needed)`, `explain()`. `--probe` report ko `memory/capabilities.json` mein
    likh deta hai (`layer`, `layers`, `checked`). `capability_override` config sirf testing ke liye.
 
-Tests: `test_redact.py` 17, `test_hygiene.py` 12, `test_capabilities.py` 13,
-`test_hotkey_check.py` 8 → suite **250 → 300**.
+Tests: `test_redact.py` 26 (17 + 9 pair-shape), `test_deny.py` 8, `test_hygiene.py` 12,
+`test_capabilities.py` 13, `test_hotkey_check.py` 8 → suite **250 → 318**.
+
+Git history check (sirf report, kuch rewrite nahi): `git log --all --oneline --diff-filter=A --
+"*settings.json" "*.env*" "*.pem" "*.key"` = khali (aise koi file kabhi commit nahi hui).
+Saare 14 commits ke added lines `core/redact` detectors se scan kiye: 1 hit — commit `8fc0dd8a`
+mein `docs/PHASE_13.md` ka example `scheme://user:pass@host` (kind `url_creds`), asli credential
+nahi. Repo history saaf hai.
+
+## Step 13.1 — VS Code approval settings tool
+
+Prompts click karne ke bajaye VS Code ki apni approval rules set karna (`chat.tools.*`).
+
+### `core/jsonc.py` — reader + minimal text patcher
+- **Padhna:** comments ko spaces se badal kar (positions barqarar) `json.loads`; trailing
+  commas hata kar parse. Khali / sirf-comments file = `{}`. Ghalat JSONC = `JsoncError`
+  (line/col ke saath).
+- **Likhna:** kabhi `json.dump` nahi. `set_values(text, {key: value})` sirf un keys ka value
+  span badalta hai (duplicate key ki saari occurrences), nayi key closing brace se pehle
+  daalta hai (trailing-comma style, indent unit, CRLF/LF, BOM sab preserve). `remove_keys`
+  sirf di hui keys ke member hataata hai (comma cleanup ke saath). Baqi comments/order/text
+  byte-for-byte waise hi.
+- Handle: line/block comments, strings ke andar `//` ya `/*` (safe), trailing commas,
+  BOM, CRLF vs LF, missing file, khali file, duplicate keys, 3000-key file.
+
+### `tools/vscode.py`
+- `settings_path()` — config `vscode_settings_path`, warna `%APPDATA%\Code\User\settings.json`
+  (na ho to `Code - Insiders`).
+- **Pre-flight secrets** — file `find_secrets` se scan hoti hai; warning mein sirf **naam**
+  (jaise `ANTHROPIC_AUTH_TOKEN`), value kabhi nahi; Settings Sync ka warning bhi. Secrets ho
+  to apply ke liye `confirm_secrets=true` chahiye, warna apply rok diya jata hai.
+- **Backup** — `tools.files.backup_file` (byte-identical copy + `backups/index.jsonl`,
+  git-ignored). `restore_backup` byte-identical wapas karta hai (Buddy ke apne backup wali file
+  allowed folders ke bahar bhi — `Tool.sandbox_exempt` hook).
+- **Tools:**
+  - `vscode_settings_show` (safe) — sirf approval-related keys (`autoApprove`, `chat.tools.*`,
+    `autopilot`, `bypass`, `permission`), values redacted + 700 char cap; poori file kabhi
+    nahi (baqi keys ki ginti batata hai); secrets ke naam; Buddy ne kya set kiya.
+  - `vscode_approvals_apply profile=safe-dev` (dry_run=true → SAFE, sirf exact unified diff
+    n=0, redacted; dry_run=false → DANGEROUS + confirm). Diff sirf badli lines dikhata hai.
+  - `vscode_approvals_reset` (DANGEROUS, dry_run option) — `memory/vscode_managed.json` se
+    sirf Buddy ki add/change ki hui keys wapas (existed → purani value, nayi → remove);
+    user ke baqi edits waise hi.
+  - `vscode_approvals_selftest` (safe) — manual steps (allowed `pytest`/`git status` par
+    prompt na aaye, `git push`/`pip install` par aaye), troubleshooting, aur yeh note ke kuch
+    users ne kuch versions/permission modes mein allow-rules honour na hone ki report ki hai.
+- **Managed keys:** `chat.tools.terminal.autoApprove` (pattern → `true`/`false` ya
+  `{approve, matchCommandLine}`; regex `/.../` supported — VS Code 1.150 docs ke mutabiq),
+  `chat.tools.eligibleForAutoApproval`, `chat.tools.edits.autoApprove` (globs),
+  `chat.tools.urls.autoApprove`. (Baqi teen ke exact shape version ke sath badal sakte hain —
+  is liye profile file user-editable hai; default `safe-dev` mein sirf terminal/edits/urls
+  hain.)
+- **`safe-dev` profile** — `memory/approval_profiles.json` (pehli baar khud banta hai, aap
+  edit kar sakte ho): allow `pytest`, `python -m pytest`, `git status|diff|log`,
+  `flutter test|analyze`, `dart analyze`, `npm test`, `ruff`, `black --check`; manual/deny
+  `git push`, `pip|npm|yarn|pnpm (add|install|uninstall|remove)`, `flutter pub ...`, `rm|del`,
+  `curl|wget ... | sh`, `sudo`, `reg|regedit`, `deploy|taskkill|shutdown`; edits
+  `**/.env*`, `**/*.pem`, `**/*.key`, `.github/workflows/**` manual; URLs sirf localhost.
+- **Hard refusal:** global auto-approve / Bypass / Autopilot / catch-all allow (`*`, `/.*/`,
+  `**/*`) / non-managed key / galat shape — `refusals()` pakadta hai, apply kuch likhe bagair
+  `REFUSED` deta hai. RuleBrain: "vscode me sab auto approve kar do", "bypass approvals on
+  karo", "autopilot chalu karo" → `say` refuse.
+- **RuleBrain:** "vscode ki approvals dikhao" → show; "vscode approvals set karo" → apply
+  (`dry_run=false`, `confirm_secrets=true` — confirm phir bhi aata hai); "vscode approvals
+  wapas karo" → reset; "approvals test batao" → selftest.
+- `editor.accessibilitySupport: "on"` khud nahi badalta — woh 13.2 (UIA) ke liye, aap ki marzi.
+
+### Live demo (asli settings.json, kuch likha nahi gaya)
+```
+$ python main.py "vscode ki approvals dikhao"
+VS Code settings: C:\Users\sohai\AppData\Roaming\Code\User\settings.json
+Lines: 48 | Line endings: CRLF | BOM: nahi
+Approval-related keys:
+  claudeCode.initialPermissionMode: "acceptEdits"  (Buddy manage nahi karta)
+Baqi 18 keys chhupayi gayi hain (sirf approval-related dikhtay hain).
+[!] Settings mein secret-jaisi value mili — naam: ANTHROPIC_AUTH_TOKEN, cline.openAiApiKey ...
+```
+`vscode_approvals_apply` dry-run ne 3 keys ka exact diff dikhaya (4-space indent, CRLF,
+`hermes.path` ke baad add), file bilkul nahi badli.
+
+### Tests
+`tests/test_jsonc.py` 27 (parse, comments/strings, BOM, CRLF, trailing commas, empty,
+duplicate keys, large file, set/remove/roundtrip, errors) + `tests/test_vscode.py` 39
+(paths, profiles, refusals, dry-run exact diff, apply comments/backup byte-identical,
+restore byte-identical, reset only-Buddy-keys + roundtrip, secrets pre-flight, show redaction,
+selftest, RuleBrain phrases/refusals, risk levels) → suite **318 → 384**.

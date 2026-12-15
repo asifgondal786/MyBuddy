@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from core.config import cfg
+from core.deny import denied_by
 from core.models import Result, Risk
 from core.redact import redact
 from core.registry import register
@@ -41,6 +42,10 @@ class ReadFile(Tool):
 
     def run(self, path, max_chars):
         p = cfg.user_path(path)
+        hit = denied_by(p)
+        if hit:
+            # Phase 13: secrets wali file ka content bahar nahi jata (sirf glob ka naam).
+            return Result.failure(f"Block: yeh file padhne se mana hai (deny_read: {hit}) — {p.name}")
         if not p.is_file():
             return Result.failure(f"File nahi mili: {p}")
         text = p.read_text(encoding="utf-8", errors="replace")
@@ -125,17 +130,27 @@ class RestoreBackup(Tool):
     args_schema = {"path": arg("str", "Original file path", required=True)}
     write_paths = ("path",)
 
-    def run(self, path):
-        p = cfg.user_path(path)
+    def _latest(self, p: Path) -> dict | None:
         idx = cfg.backup_dir / "index.jsonl"
         if not idx.exists():
-            return Result.failure("Koi backup record nahi.")
+            return None
         last = None
         for line in idx.read_text(encoding="utf-8").splitlines():
             rec = json.loads(line)
             if os.path.normcase(rec["original"]) == os.path.normcase(str(p)) and Path(rec["backup"]).exists():
                 last = rec
+        return last
+
+    def sandbox_exempt(self, args):
+        """Buddy ne khud is file ka backup liya tha (jaise VS Code settings.json) to restore allowed."""
+        return self._latest(cfg.user_path(args.get("path", ""))) is not None
+
+    def run(self, path):
+        p = cfg.user_path(path)
+        last = self._latest(p)
         if not last:
+            if not (cfg.backup_dir / "index.jsonl").exists():
+                return Result.failure("Koi backup record nahi.")
             return Result.failure(f"Is file ka backup nahi mila: {p}")
         shutil.copy2(last["backup"], p)
         return Result.success(f"Restore ho gayi: {p} <- {last['backup']}")
@@ -205,12 +220,16 @@ class SearchInFiles(Tool):
         except re.error as e:
             return Result.failure(f"Regex galat hai: {e}")
         hits = []
+        skipped = 0
         for dp, dns, fns in os.walk(root):
             dns[:] = [d for d in dns if d not in IGNORE_DIRS]
             for fn in fns:
                 if not fnmatch.fnmatch(fn, glob):
                     continue
                 fp = Path(dp) / fn
+                if denied_by(fp):
+                    skipped += 1  # deny_read: na kholo, na snippet do
+                    continue
                 try:
                     if fp.stat().st_size > 2_000_000:
                         continue
@@ -220,7 +239,8 @@ class SearchInFiles(Tool):
                                 snippet = redact(line.strip()[:200])
                                 hits.append(f"{fp.relative_to(root)}:{i}: {snippet}")
                                 if len(hits) >= max_results:
-                                    return Result.success("\n".join(hits) + "\n...(limit)", count=len(hits))
+                                    return Result.success("\n".join(hits) + "\n...(limit)", count=len(hits),
+                                                           skipped=skipped)
                 except OSError:
                     continue
-        return Result.success("\n".join(hits) or "Kuch nahi mila.", count=len(hits))
+        return Result.success("\n".join(hits) or "Kuch nahi mila.", count=len(hits), skipped=skipped)

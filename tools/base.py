@@ -47,6 +47,10 @@ class Tool:
     command_args: tuple[str, ...] = ()   # un args mein shell command hai (blocklist check)
     rest_arg: str | None = None          # CLI mein baqi poori line is arg mein jati hai
 
+    def sandbox_exempt(self, args: dict[str, Any]) -> bool:
+        """Override karo agar kuch args allowed folders ke bahar bhi theek hain (wajah tool ke andar)."""
+        return False
+
     def validate(self, args: dict[str, Any]) -> dict[str, Any]:
         unknown = set(args) - set(self.args_schema)
         if unknown:

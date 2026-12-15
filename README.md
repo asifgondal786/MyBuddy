@@ -2,9 +2,10 @@
 
 Brain swappable hai, hands (tools) ready hain, yaaddasht hai, local LLM hai, ek jumle
 mein kai kaam chalte hain, waqt wale kaam (routines) hain, tray + global hotkey hai,
-mic test + apps control hai, **control panel** — saare features ek window se — aur ab
-**Phase 13 "Eyes"** shuru: pehla step `--probe` (kaunsi layer chalti hai: UIA / OCR /
-keyboard). Poora plan: [docs/PHASE_13.md](docs/PHASE_13.md).
+mic test + apps control hai, **control panel** — saare features ek window se — aur
+**Phase 13 "Eyes"** chal rahi hai: `--probe` (kaunsi layer chalti hai: UIA / OCR /
+keyboard) aur **13.1** VS Code approval settings tool (prompts kam karne ke liye,
+JSONC-safe edit + backup). Poora plan: [docs/PHASE_13.md](docs/PHASE_13.md).
 Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
 
 ## Sab se aasan shuru: Desktop ka Buddy icon
@@ -20,7 +21,7 @@ Control panel ke 7 tabs:
 | Tab | Kya karta hai |
 |---|---|
 | **Home** | On / Off / Lock, pichhli dafa ka recap, har tab ka shortcut |
-| **Tools** | 49 tools — list se chuno, form bharo, **Chalao** (safety + confirm wahi) |
+| **Tools** | 53 tools — list se chuno, form bharo, **Chalao** (safety + confirm wahi) |
 | **Projects** | registry, Start / Stop / Open folder / Health (sab) |
 | **Routines** | list, "Abhi chalao", "Hatao", naya routine (roz ka waqt ya har X minute) |
 | **Memory** | facts + history, nayi yaad, "Bhool jao" |
@@ -84,12 +85,19 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (300 tests)
+Tests: `python -m unittest discover -s tests -t .`  (384 tests)
 
 ## Secrets, repo hygiene, hotkey conflict (Phase 13.0b)
 - **`core/redact.py`** — ek hi jagah secrets chhupana: tokens, `Bearer`, URL credentials,
-  private key blocks, `KEY=value`/JSON key-value. Lagta hai audit log, `read_file`,
-  `search_in_files`, panel output aur activity log par. `[REDACTED]` dikhta hai, value kabhi nahi.
+  private key blocks, `KEY=value` / `"key": "value"` (quoted JSON keys bhi), aur VS Code
+  jaisi pair-shape `{"name": "<sensitive naam>", "value": "..."}` (naam sensitive ho to value
+  mask). Lagta hai audit log, `read_file`, `search_in_files`, panel output aur activity log
+  par. `[REDACTED]` dikhta hai, value kabhi nahi. `find_secrets()` sirf kind + line + naam
+  batata hai.
+- **`core/deny.py` (`deny_read`)** — `read_file` aur `search_in_files` in files ko chhoote
+  hi nahi: `.env*`, `*.pem`, `*.key`, `id_rsa*`, `.ssh/**`, `.aws/**`, `*secret*`,
+  `*password*`, `*credentials*`, `settings.json`. Config `deny_read` se apne globs add karo.
+  Exception: VS Code `settings.json` sirf `tools/vscode.py` padhta hai (redact ke saath).
 - **`scripts/check_repo.py`** (aur `--doctor` ka **Repo** section) — check karta hai ke
   `backups/`, `memory/`, `logs/`, `*.db`, `screenshots/`, `approval_journal*` git-ignore hain,
   aur koi tracked file secret jaisi na lage. `python scripts/check_repo.py` problems par exit 1.
@@ -99,6 +107,36 @@ Tests: `python -m unittest discover -s tests -t .`  (300 tests)
 - **`core/capabilities.py`** — layer (`uia` > `ocr` > `keyboard`) ek jagah; `--probe` ise
   `memory/capabilities.json` mein yaad rakhta hai, baqi steps (13.2+) yahin se poochte hain.
   `capability_override` sirf testing ke liye.
+
+## VS Code approvals (Phase 13.1)
+Prompts click karne ke bajaye VS Code ki **apni** approval rules set karo — sirf
+`chat.tools.*.autoApprove` keys, JSONC-safe patch (comments, order, CRLF, BOM waise hi),
+aur har write se pehle byte-identical backup.
+```
+jarvis> vscode ki approvals dikhao      # approval-related keys + secrets ke NAAM (value nahi)
+jarvis> vscode approvals set karo       # profile safe-dev apply (dangerous -> confirm)
+jarvis> vscode approvals wapas karo     # sirf Buddy ki add/change ki hui keys wapas
+jarvis> approvals test batao            # step-by-step manual selftest guide
+```
+Tools (Tools tab mein bhi): `vscode_settings_show` (safe), `vscode_approvals_apply`
+(dry_run=true = SAFE sirf exact unified diff; dry_run=false = dangerous + confirm),
+`vscode_approvals_reset` (dangerous), `vscode_approvals_selftest` (safe).
+- **`safe-dev` profile** — `memory/approval_profiles.json` mein banta hai (aap edit kar sakte ho):
+  allow `pytest`, `python -m pytest`, `git status|diff|log`, `flutter test|analyze`,
+  `dart analyze`, `npm test`, `ruff`, `black --check`; manual/deny `git push`,
+  `pip|npm|yarn|pnpm add|install|remove`, `flutter pub add|install|remove|get`, `rm|del`,
+  `curl|wget ... | sh`, `sudo`, `reg|regedit`, `deploy|taskkill|shutdown`; edits
+  `**/.env*`, `**/*.pem`, `**/*.key`, `.github/workflows/**` hamesha manual; URLs sirf localhost.
+- **Secrets pre-flight** — settings mein secret-jaisi value ho to apply se pehle warning
+  (sirf naam, value kabhi nahi), Settings Sync ka warning, aur apply ke liye confirm_secrets ko true karna hota hai.
+- **Refusal** — global auto-approve / Bypass Approvals / Autopilot kabhi set nahi hote
+  (profile mein daal do to bhi apply refuse; "vscode me sab auto approve kar do" -> refuse).
+- **Backup / undo** — backup `backups/` mein (git-ignored), `restore_backup` byte-identical
+  wapas karta hai (Buddy ke apne backup wali file allowed folders ke bahar bhi restore hoti hai).
+- `memory/vscode_managed.json` yaad rakhta hai Buddy ne kaunsi keys add/change ki thin —
+  reset sirf wahi chhoota hai, aapke baqi edits waise hi rehte hain.
+- Note: `editor.accessibilitySupport: "on"` Buddy khud nahi badalta — woh 13.2 (UIA) ke liye
+  chahiye, jab aap chuno.
 
 ## Eyes (Phase 13) — pehla step: probe
 `--probe` kuch **badalta nahi** — sirf batata hai is PC par kaunsi layer chalti hai:
@@ -344,10 +382,10 @@ RuleBrain mein naya pattern: `brain/rule_brain.py` ke `RULES` list mein `(regex,
 ```
 core/    models, config, logger, registry, executor, projects (2), memory (5), planner (6),
          routines (9), keys (10), win32 (11), allower (11), probe (13.0),
-         redact (13.0b), capabilities (13.0b)
+         redact (13.0b), capabilities (13.0b), deny (13.0b), jsonc (13.1)
 brain/   base.py, direct_brain.py, rule_brain.py, llm_brain.py, buddy_gate.py
 tools/   shell, files, process, git, system, projects, memory, chat, routines, windows,
-         eyes (13.0), dummy
+         eyes (13.0), vscode (13.1), dummy
 scripts/ check_repo.py (13.0b)
 safety/  policy.py
 ui/      window, panel (12), cli, service, buddy, auth, startup, tray (10), hotkey (10),
@@ -377,11 +415,15 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)
 | `confirm_medium` | medium risk par bhi poocho |
 | `capability_override` | (13.0b) layer zabardasti: `uia`/`ocr`/`keyboard` — sirf testing, khali = probe se |
 | `redact_extra_patterns` | (13.0b) apne secrets ke liye extra regex list (redact ke upar) |
+| `deny_read` | (13.0b) deny_read ke upar extra globs (defaults hamesha lagte hain) |
+| `vscode_settings_path` | (13.1) VS Code settings.json ka path (khali = `%APPDATA%\Code\User\settings.json`, Insiders bhi) |
+| `approval_profiles_file` | (13.1) approval profiles ki file (default `memory/approval_profiles.json`) |
 
 ## Agla kaam
-- **Phase 13 "Eyes"** — 13.0 (probe) ho gaya; agla **13.1** VS Code approval settings
-  (JSONC-safe edit), phir 13.2 screen reader, 13.3 Approval Guard, 13.4 file index,
-  13.5 external AI bridge, 13.6 bounded Copilot fix loop. Plan: [docs/PHASE_13.md](docs/PHASE_13.md).
+- **Phase 13 "Eyes"** — 13.0 (probe), 13.0b (redaction/hygiene) aur 13.1 (VS Code approvals)
+  ho gaye; agla **13.2** screen reader (13.1b optional readers), phir 13.3 Approval Guard,
+  13.4 file index, 13.5 external AI bridge, 13.6 bounded Copilot fix loop.
+  Plan: [docs/PHASE_13.md](docs/PHASE_13.md).
 - **Voice behtar karna**: abhi Windows Speech (SAPI) hai — sirf en-US, aur shor mein
   galat sun leta hai. Agla qadam: wake word ko zyada naam se pehchanna ("buddy", "badi",
   "body") aur confidence ke hisab se shor ko chhorna.
