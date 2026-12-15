@@ -207,6 +207,22 @@ RULES: list[tuple[str, object]] = [
     (r"(?:vscode )?accessibility(?: support)?(?: (?:ka )?(?:diff|preview|dry[- ]?run|on|set))?"
      r"(?: dikhao| batao| karo| chahiye)?", _opt("vscode_accessibility_preview")),
 
+    # ---- screen (Phase 13.2) ---- (files/search/start rules se pehle)
+    (r"(?:screen|puri screen)(?: par| me(?:in)?)? (?:kya (?:hai|chal raha hai|dikha raha hai)|padho|parho|"
+     r"read karo|text (?:padho|dikhao|batao|read karo))", _opt("screen_read")),
+    (r"screen (?:par|me(?:in)?) (?P<text>.+?) (?:dhoondo|dhundo|find karo|search karo|khojo)",
+     lambda m, t: Action("screen_find", {"text": _q(m.group("text"))})),
+    (r"(?:us|is|yeh|ye|woh|wo) (?:button|btn) (?:par|pe) click karo",
+     lambda m, t: Action("screen_click", {"name": "allow"})),
+    (r"(?P<btn>.+?) (?:button|btn) (?:par|pe) click karo",
+     lambda m, t: Action("screen_click", {"name": _q(m.group("btn"))})),
+    (r"(?P<btn>.+?) (?:par|pe) click karo",
+     lambda m, t: Action("screen_click", {"name": _q(m.group("btn"))})),
+    (r"(?:yeh|ye|screen par|screen me(?:in)?) (?:likho|type karo|type kar do) *[::] ?(?P<text>.+)",
+     lambda m, t: Action("screen_type", {"text": _q(m.group("text"))})),
+    (r"(?:likho|type karo|type kar do) *[::] ?(?P<text>.+)",
+     lambda m, t: Action("screen_type", {"text": _q(m.group("text"))})),
+
     # ---- eyes (Phase 13.0) ---- (start/stop se pehle, warna "probe chalao" app kholega)
     (r"(?:probe chalao|probe dikhao|eyes probe|eyes check(?: karo)?|dekhne wali layers? check karo)",
      _opt("eyes_probe")),

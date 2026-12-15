@@ -191,23 +191,81 @@ class ClipboardSet(Tool):
         return Result.success("Clipboard mein rakh diya.")
 
 
+def _grab(bbox=None):
+    """Pillow ImageGrab (tests mein patch hota hai)."""
+    from PIL import ImageGrab
+
+    return ImageGrab.grab(bbox=bbox) if bbox else ImageGrab.grab()
+
+
 @register
 class Screenshot(Tool):
     name = "screenshot"
-    description = "Screen ka screenshot logs/screenshots mein save karta hai (Pillow chahiye)."
+    description = ("Screen/window/region ka screenshot (Pillow). Default save NAHI hota; save=true par "
+                   "logs/screenshots mein. Sensitive window refuse.")
     risk_level = Risk.MEDIUM
-    args_schema = {}
+    args_schema = {
+        "window": arg("str", "Window ka title/process (khali = poori screen)", default=""),
+        "region": arg("str", "x,y,w,h (khali = poori screen)", default=""),
+        "save": arg("bool", "File par save karo (default nahi)", default=False),
+    }
 
-    def run(self):
+    def run(self, window="", region="", save=False):
+        bbox = None
+        label = "poori screen"
+        if window:
+            from tools.screen import _guard, resolve_window
+
+            win, err = resolve_window(window)
+            if err:
+                return Result.failure(err)
+            bad = _guard(win)
+            if bad:
+                return Result.failure(bad)
+            from core import win32
+
+            bbox = win32.window_rect(win["hwnd"])
+            if not bbox:
+                return Result.failure("Window ka rect nahi mila (minimized?)")
+            label = f"window {win['title'][:40]!r}"
+        elif region:
+            parts = [p.strip() for p in str(region).split(",")]
+            try:
+                x, y, w, h = (int(float(p)) for p in parts)
+            except Exception:
+                return Result.failure("region 'x,y,w,h' format mein do (jaise 0,0,800,600)")
+            if w <= 0 or h <= 0:
+                return Result.failure("region ki width/height > 0 honi chahiye")
+            bbox = (x, y, x + w, y + h)
+            label = f"region {w}x{h} @ {x},{y}"
+        else:
+            try:  # poori screen: foreground sensitive ho to refuse
+                from core import guard, win32
+
+                fg = win32.foreground_window()
+                w = win32.describe_window(fg) if fg else None
+                why = guard.sensitive_reason(w.title, w.process) if w else ""
+                if why:
+                    return Result.failure(f"Foreground sensitive window ({why}) — screenshot refuse.")
+            except Exception:
+                pass
         try:
-            from PIL import ImageGrab
+            img = _grab(bbox)
         except ImportError:
             return Result.failure("Pillow install karo: pip install pillow")
+        except Exception as e:
+            return Result.failure(f"Screenshot fail: {type(e).__name__}: {e}")
+        size = tuple(getattr(img, "size", (0, 0)))
+        if not save:
+            return Result.success(
+                f"Screenshot liya ({size[0]}x{size[1]}, {label}) — save nahi kiya "
+                "(save=true karo to logs/screenshots mein jayega).",
+                size=list(size), bbox=list(bbox) if bbox else None, saved=False)
         d = cfg.log_dir / "screenshots"
         d.mkdir(parents=True, exist_ok=True)
         f = d / f"shot_{time.strftime('%Y%m%d_%H%M%S')}.png"
         try:
-            ImageGrab.grab().save(f)
+            img.save(f)
         except Exception as e:
-            return Result.failure(f"Screenshot fail: {e}")
-        return Result.success(f"Saved: {f}", path=str(f))
+            return Result.failure(f"Screenshot save fail: {e}")
+        return Result.success(f"Saved: {f}", path=str(f), size=list(size), saved=True)

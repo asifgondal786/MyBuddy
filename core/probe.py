@@ -492,6 +492,13 @@ def summary_lines(report: Report) -> list[tuple[bool | None, str, str]]:
             "keyboard": "Windows only"}
     rows: list[tuple[bool | None, str, str]] = []
     area_of = {"uia": "UIA", "ocr": "OCR", "keyboard": "input"}
+    cached: dict = {}
+    try:  # quick probe mein OCR run skip hota hai — cached status (13.1b) dikha do
+        from core import capabilities as _cap
+
+        cached = (_cap.load() or {}).get("status") or {}
+    except Exception:
+        cached = {}
     for l in ("uia", "ocr", "keyboard"):
         if have[l]:
             extra = ""
@@ -501,7 +508,13 @@ def summary_lines(report: Report) -> list[tuple[bool | None, str, str]]:
             rows.append((True, label[l], "chalti hai" + extra))
         else:
             bad = next((c for c in report.checks if c.area == area_of[l] and c.status in ("blocked", "missing")), None)
-            rows.append((None, label[l], f"{bad.status}: {bad.detail}" if bad else hint[l]))
+            cst = cached.get(l) if isinstance(cached, dict) else None
+            if bad is not None:
+                rows.append((None, label[l], f"{bad.status}: {bad.detail}"))
+            elif l == "ocr" and isinstance(cst, dict) and cst.get("status") in ("works", "on-demand"):
+                rows.append((None, label[l], f"{cst['status']} (cached: {cst.get('reason', '')}) — `--probe` se taaza karo"))
+            else:
+                rows.append((None, label[l], hint[l]))
     for c in report.checks:
         if c.area == "VSCode" and c.name == "accessibilitySupport":
             rows.append((True if c.status == "ok" else None, "VS Code accessibility", c.detail))

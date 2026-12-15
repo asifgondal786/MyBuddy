@@ -96,6 +96,22 @@ def list_windows(match: str = "", include_empty: bool = False) -> list[Window]:
     return out
 
 
+def window_rect(hwnd: int) -> tuple[int, int, int, int] | None:
+    """(left, top, right, bottom) — minimized/off-screen par None (Phase 13.2)."""
+    if os.name != "nt" or not hwnd:
+        return None
+    try:
+        r = wintypes.RECT()
+        if not _u32().GetWindowRect(hwnd, ctypes.byref(r)):
+            return None
+        left, top, right, bottom = int(r.left), int(r.top), int(r.right), int(r.bottom)
+    except Exception:
+        return None
+    if right - left <= 0 or bottom - top <= 0 or left < -10000 or top < -10000:
+        return None  # minimized window
+    return left, top, right, bottom
+
+
 def foreground_window() -> int:
     if os.name != "nt":
         return 0

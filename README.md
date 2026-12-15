@@ -5,8 +5,10 @@ mein kai kaam chalte hain, waqt wale kaam (routines) hain, tray + global hotkey 
 mic test + apps control hai, **control panel** — saare features ek window se — aur
 **Phase 13 "Eyes"** chal rahi hai: `--probe` (kaunsi layer chalti hai: UIA / OCR /
 keyboard), **13.1** VS Code approval settings tool (prompts kam karne ke liye, JSONC-safe
-edit + backup), aur **13.1b** readers on (`uiautomation` + `rapidocr-onnxruntime` project
-interpreter mein; OCR on-demand). Jo kaam sirf aap kar sakte ho uska ledger:
+edit + backup), **13.1b** readers on (`uiautomation` + `rapidocr-onnxruntime` project
+interpreter mein; OCR on-demand), aur **13.2** screen tools (`screen_read`, `screen_find`,
+`screen_click`, `screen_type` — UIA/OCR layer, sensitive window refuse, default screenshot
+save nahi). Jo kaam sirf aap kar sakte ho uska ledger:
 [docs/USER_TODO.md](docs/USER_TODO.md). Poora plan: [docs/PHASE_13.md](docs/PHASE_13.md).
 Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
 
@@ -23,7 +25,7 @@ Control panel ke 7 tabs:
 | Tab | Kya karta hai |
 |---|---|
 | **Home** | On / Off / Lock, pichhli dafa ka recap, har tab ka shortcut |
-| **Tools** | 54 tools — list se chuno, form bharo, **Chalao** (safety + confirm wahi) |
+| **Tools** | 58 tools — list se chuno, form bharo, **Chalao** (safety + confirm wahi) |
 | **Projects** | registry, Start / Stop / Open folder / Health (sab) |
 | **Routines** | list, "Abhi chalao", "Hatao", naya routine (roz ka waqt ya har X minute) |
 | **Memory** | facts + history, nayi yaad, "Bhool jao" |
@@ -87,7 +89,7 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (416 tests)
+Tests: `python -m unittest discover -s tests -t .`  (547 tests)
 
 ## Secrets, repo hygiene, hotkey conflict (Phase 13.0b)
 - **`core/redact.py`** — ek hi jagah secrets chhupana: tokens, `Bearer`, URL credentials,
@@ -175,6 +177,25 @@ python main.py "vscode accessibility dikhao"   # editor.accessibilitySupport "on
 ```
 UIA tree ke liye VS Code mein `editor.accessibilitySupport: "on"` chahiye — Buddy isay khud
 nahi badalta (ledger **T6**). Jo kaam sirf aap kar sakte ho: [docs/USER_TODO.md](docs/USER_TODO.md).
+
+### Screen tools (13.2) — padho, dhoondo, click/type
+Screen ka text **data** hai, hukm nahi. Layer `core/capabilities.py` se aati hai (`uia` > `ocr` >
+`keyboard`); `keyboard` layer par Buddy screen padh/click nahi kar sakta — saaf mana kar deta hai.
+```
+python main.py "screen padho"                     # foreground window ka text (UIA tree, warna OCR; secrets redact)
+python main.py "screen par 'Allow' dhoondo"       # text/button + jagah (kuch click nahi)
+python main.py "Allow button par click karo"      # UIA invoke pehle, warna OCR box ka center (foreground only)
+python main.py "us button par click karo"         # 'allow' synonyms (Allow / Continue / Run / Yes ...)
+python main.py "yeh likho: hello world"           # foreground window mein unicode typing (SendInput)
+python main.py "screenshot"                       # sirf grab — default save NAHI (save=true par logs/screenshots)
+```
+- **Refuse:** sensitive windows (`core/guard.py`: password managers, banking/checkout, sign-in, UAC,
+  Windows Security + config `sensitive_windows`), elevated target (UIPI), non-foreground window,
+  ambiguous match (ek se zyada) — click se pehle match dobara verify hota hai.
+- `screen_click` medium risk hai, `screen_type` medium; `screen_read`/`screen_find` safe.
+- `screenshot` ab `window=` / `region="x,y,w,h"` / `save=` leta hai; poori screen tab refuse hoti hai
+  jab foreground sensitive window ho.
+- OCR slow hai (on-demand ~14s) — pehli dafa model load hota hai; capture disk par save nahi hota.
 
 ## Apps control + Allow dialogs (Phase 11)
 Buddy tumhari khuli apps dekhta hai, kisi ko saamne laata hai, aur usme keys bhej sakta hai.
@@ -396,10 +417,11 @@ RuleBrain mein naya pattern: `brain/rule_brain.py` ke `RULES` list mein `(regex,
 ```
 core/    models, config, logger, registry, executor, projects (2), memory (5), planner (6),
          routines (9), keys (10), win32 (11), allower (11), probe (13.0),
-         redact (13.0b), capabilities (13.0b), deny (13.0b), jsonc (13.1)
+         redact (13.0b), capabilities (13.0b), deny (13.0b), jsonc (13.1),
+         guard (13.2), uia (13.2), ocr (13.2), winput (13.2)
 brain/   base.py, direct_brain.py, rule_brain.py, llm_brain.py, buddy_gate.py
 tools/   shell, files, process, git, system, projects, memory, chat, routines, windows,
-         eyes (13.0), vscode (13.1), dummy
+         eyes (13.0), vscode (13.1), screen (13.2), dummy
 scripts/ check_repo.py (13.0b)
 safety/  policy.py
 ui/      window, panel (12), cli, service, buddy, auth, startup, tray (10), hotkey (10),
@@ -432,11 +454,13 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)
 | `deny_read` | (13.0b) deny_read ke upar extra globs (defaults hamesha lagte hain) |
 | `vscode_settings_path` | (13.1) VS Code settings.json ka path (khali = `%APPDATA%\Code\User\settings.json`, Insiders bhi) |
 | `approval_profiles_file` | (13.1) approval profiles ki file (default `memory/approval_profiles.json`) |
+| `sensitive_windows` | (13.2) sensitive windows ke upar extra globs (title/process par) |
+| `ui_synonyms` | (13.2) button naam synonyms (`{"allow": [...], "deny": [...]}`) ke upar apne naam |
 
 ## Agla kaam
-- **Phase 13 "Eyes"** — 13.0 (probe), 13.0b (redaction/hygiene) aur 13.1 (VS Code approvals)
-  ho gaye; agla **13.2** screen reader (13.1b optional readers), phir 13.3 Approval Guard,
-  13.4 file index, 13.5 external AI bridge, 13.6 bounded Copilot fix loop.
+- **Phase 13 "Eyes"** — 13.0 (probe), 13.0b (redaction/hygiene), 13.1 (VS Code approvals),
+  13.1b (readers) aur 13.2 (screen tools) ho gaye; agla **13.3** Approval Guard, phir 13.4 file
+  index, 13.5 external AI bridge, 13.6 bounded Copilot fix loop.
   Plan: [docs/PHASE_13.md](docs/PHASE_13.md).
 - **Voice behtar karna**: abhi Windows Speech (SAPI) hai — sirf en-US, aur shor mein
   galat sun leta hai. Agla qadam: wake word ko zyada naam se pehchanna ("buddy", "badi",

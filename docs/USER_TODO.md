@@ -41,8 +41,8 @@ Priority: `zaroori` > `behtar` > `optional`. Jo ho jaye use "Done" mein bhej diy
   tab tak band rahe jab tak 13.3 Approval Guard na aa jaye).
 - **Kyun zaroori:** `auto_allow: true` ka matlab hai bina prompt padhe Enter — Phase 13 ke security model ke khilaf.
 - **Kaise:** `config.json` kholo → `"auto_allow": false`; ya `python main.py --doctor` mein **Eyes** section
-  ka `auto_allow / legacy_allow` line dekho.
-- **Verify:** `--doctor` mein dono `off` dikhein.
+  ka `auto_allow / legacy_allow` line dekho (13.3 ke baad).
+- **Verify:** `--doctor` mein dono `off` dikhein (13.3 ke baad; abhi `auto_allow` doctor mein nahi aata).
 - **Blocks:** 13.3 Approval Guard ka safe default.
 - **Status:** open
 
@@ -80,7 +80,9 @@ Priority: `zaroori` > `behtar` > `optional`. Jo ho jaye use "Done" mein bhej diy
   3. VS Code band karke dobara kholo, Copilot Chat panel kholo.
   4. `python main.py --probe --vscode-tree` — "chat panel ke naam tree mein dikh rahe hain: HAAN" aana chahiye.
 - **Verify:** `--probe --vscode-tree` ka output HAAN dikhaye (ya jo naam mile wo agent ko batao).
-- **Blocks:** 13.2 ka live UIA demo (Copilot Chat ka text/button), 13.3 ka live test, 13.6 fix loop ka real adapter.
+- **Blocks:** 13.2 ka Copilot Chat wala live UIA demo (basic `screen_read` Chrome par chal gaya, magar
+  chat panel ke text/button names tab tak nahi milte jab tak accessibility "on" na ho), 13.3 ka live test,
+  13.6 fix loop ka real adapter.
 - **Status:** open
 
 ### T7 — Approval rules review + `approval_rules.json` banao (behtar)

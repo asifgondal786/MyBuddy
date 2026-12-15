@@ -47,6 +47,10 @@ DEFAULTS: dict[str, Any] = {
     "vscode_settings_path": "",
     # Phase 13.1: approval profiles file (safe-dev default isme banta hai, aap edit kar sakte ho)
     "approval_profiles_file": "memory/approval_profiles.json",
+    # Phase 13.2: sensitive windows ke upar extra globs (title/process par, case-insensitive)
+    "sensitive_windows": [],
+    # Phase 13.2: button naam synonyms (allow/deny) ke upar apne naam add karo
+    "ui_synonyms": {},
 }
 
 

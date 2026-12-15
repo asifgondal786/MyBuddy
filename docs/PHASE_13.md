@@ -12,7 +12,7 @@ Buddy ko apps ke **andar** aankhein aur haath dena — magar safely. Har cheez
 | 13.0b | Housekeeping: `core/redact.py`, repo hygiene (`scripts/check_repo.py`), hotkey conflict UX, `core/capabilities.py` | **ho gaya** |
 | 13.1 | VS Code approval settings tool (`tools/vscode.py`, `core/jsonc.py`, JSONC-safe edit) | **ho gaya** |
 | 13.1b | Enable the readers (`uiautomation`, `rapidocr`, status in `capabilities.json`, `--probe --vscode-tree`) | **ho gaya** |
-| 13.2 | Screen reader layer (`core/uia.py`, `core/ocr.py`, `screen_read/find/click`) | pending |
+| 13.2 | Screen reader layer (`core/guard.py`, `core/uia.py`, `core/ocr.py`, `core/winput.py`, `tools/screen.py`: `screen_read/find/click/type`, screenshot upgrade) | **ho gaya** |
 | 13.3 | Approval Guard (prompt-text policy engine, rules file, rate limit, kill switch) | pending |
 | 13.4 | File index (SQLite FTS5, incremental, deny-list) | pending |
 | 13.5 | External AI bridge (local / api / clipboard) | pending |
@@ -272,3 +272,60 @@ Project interpreter (`py -3.11`) mein free packages install kiye:
 - Tests: `tests/test_readers.py` 32 (layer status works/blocked/missing/on-demand/unknown,
   capabilities state/blocked, vscode tree fake/fake-blocked/redaction/max-nodes, summary lines,
   accessibility preview diff/CRLF/no-write, RuleBrain, `--probe --vscode-tree`) → suite **384 → 416**.
+
+## Step 13.2 — Screen reader (read / find / click / type)
+
+### Kya add hua
+- `core/guard.py` — sensitive windows: password managers, banking/checkout, sign-in/login, 2FA,
+  UAC/consent.exe, Windows Security, credential + config `sensitive_windows` globs (title ya
+  process par, case-insensitive). `sensitive_reason()`, `is_sensitive()`, `check_window()`.
+- `core/uia.py` — UIA layer: `list_controls(hwnd)` (BFS, max 400 nodes / depth 12, backend inject),
+  `window_text()` (Text/Document/Edit), `find_controls()` (exact pehle, phir prefix/contains;
+  enabled + kam depth pehle; `button_only`), `find_button(kind="allow"|"deny")` synonyms se
+  (config `ui_synonyms` add/override), `invoke()` (Invoke pattern pehle, phir Click — mouse
+  coordinates se nahi), `UiaError`, `safe_list_controls()`.
+- `core/ocr.py` — OCR layer (RapidOCR, lazy): `available()`, cached `engine()`, `release()`,
+  `downscale()` (max side 1600), `parse_result()`, `read_image()` (temp png foran delete),
+  `read_bbox()`, `find_text()`, `lines_text()`. Capture kabhi disk par save nahi hota.
+- `core/winput.py` — SendInput (ctypes, sirf Windows): `build_key_events()` (unicode; newline →
+  Enter), `build_click_events()`, `WinApi`, `type_text()` (human-like delay), `click()` (cursor
+  wapas apni jagah), `target_block()` (non-Windows / sensitive / elevated target → refuse).
+- `core/win32.py`: `window_rect(hwnd)` (minimized → None).
+- `tools/screen.py`:
+  - `screen_read` (SAFE, args `window`, `max_chars`) — UIA tree pehle; khali/UiaError aur OCR
+    usable ho to OCR fallback; text redact hota hai; `keyboard` layer par "padh nahi sakta".
+  - `screen_find` (SAFE, args `text`, `window`, `max_results`) — UIA controls ya OCR lines;
+    `found`/`count`/`ambiguous`/`matches` data; kuch click nahi.
+  - `screen_click` (MEDIUM, args `name`/`text`, `window`, `exact`) — foreground + non-sensitive
+    + non-elevated only; `name="allow"`/`"deny"` par synonyms; ambiguous/disabled → refuse;
+    click se pehle match **re-verify** (UIA list dobara, OCR box center ±48px); UIA invoke →
+    fail par box center mouse click; OCR hit → box center click.
+  - `screen_type` (MEDIUM, args `text`, `window`) — foreground allowed window only; chars count
+    batata hai, text echo nahi karta.
+- `tools/system.py` `screenshot` upgrade: args `window` / `region="x,y,w,h"` / `save` (default
+  **False** — grab karta hai, file nahi likhta); window sensitive ho ya poori screen par
+  foreground sensitive ho to refuse.
+- RuleBrain: "screen padho" / "screen par kya hai" / "screen text padho" → `screen_read`;
+  "screen par 'Allow' dhoondo" → `screen_find`; "Allow button par click karo" / "Allow par click
+  karo" → `screen_click {name}`; "us button par click karo" → `screen_click {name: allow}`;
+  "yeh likho: ..." / "likho: ..." / "type karo: ..." → `screen_type`.
+- Config: `sensitive_windows`, `ui_synonyms`.
+- `core/probe.py` `summary_lines`: quick probe mein OCR run skip ho to cached status
+  (`on-demand (cached: 53 lines, 14.3s)`) dikhta hai — doctor ab ghalat "pip install" nahi kehta.
+
+### Live demo (is PC par, read-only — koi click/type nahi kiya)
+- `python main.py "screen padho"` (foreground: Chrome) → UIA tree se text aaya (Search icon,
+  Address and search bar, Create split view) — layer `uia`.
+- `python main.py "screen par 'Search' dhoondo"` → 4 match (ambiguous warning + boxes).
+- `python main.py "screen par 'Allow' dhoondo"` → "nahi mila".
+- `python main.py "screenshot"` → "Screenshot liya (1920x1080, poori screen) — save nahi kiya".
+- Click/type live **nahi** chalaya (physical input forbidden; 13.3 Approval Guard ke saath dekhenge).
+
+### Tests
+`tests/test_eyes_core.py` 58 (guard titles/process/extra globs; uia norm/find/button_only/synonyms/
+BFS/max depth/COM error/invoke fallback; winput key events/type/click restore/target_block
+non-Windows/sensitive/elevated; ocr parse/downscale/temp delete/engine cache/available) +
+`tests/test_screen.py` 73 (read uia/ocr/fallback/redact/max_chars/sensitive/keyboard; find
+found/ambiguous/not-found/fallback; click invoke/mouse fallback/ambiguous/disabled/reverify/
+elevated/not-foreground/OCR flow; type; screenshot default-not-saved/region/window/sensitive;
+RuleBrain phrases) → suite **416 → 547** (2 skipped).
