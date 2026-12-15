@@ -185,14 +185,16 @@ class Panel(tk.Frame):
         )
 
     def _show_result(self, out: tk.Text, res) -> None:
+        from core.redact import redact
+
         if isinstance(res, Exception):
-            self._show(out, f"ERROR: {type(res).__name__}: {res}")
+            self._show(out, redact(f"ERROR: {type(res).__name__}: {res}"))
             return
         if res.ok:
-            self._show(out, res.output or "[OK]")
+            self._show(out, redact(res.output or "[OK]"))
             return
-        body = res.output or ""
-        self._show(out, (body + "\n" if body else "") + f"[ERR] {res.error}")
+        body = redact(res.output or "")
+        self._show(out, (body + "\n" if body else "") + f"[ERR] {redact(str(res.error))}")
 
     def refresh(self) -> None:
         name = self._tab_name()
@@ -205,6 +207,8 @@ class Panel(tk.Frame):
                 self._fill_memory()
             elif name == "Home":
                 self._fill_home()
+            elif name == "Settings":
+                self._fill_hotkey_state()
         except Exception:
             pass
 
@@ -686,6 +690,10 @@ class Panel(tk.Frame):
             return var
 
         self.set_hotkey = field("Hotkey", "hotkey", "khali = band")
+        self.hotkey_state = tk.Label(wrap, text="", bg=BG, fg=MUTED, anchor="w",
+                                     justify="left", wraplength=760, font=("Segoe UI", 8))
+        self.hotkey_state.pack(fill="x", pady=(0, 6))
+        self._fill_hotkey_state()
         self.set_paths = field("Allowed paths", "allowed_paths", "comma se alag")
         self.set_titles = field("Allow titles", "allow_titles", "comma se alag, khali = default")
 
@@ -715,6 +723,24 @@ class Panel(tk.Frame):
         self.set_note = tk.Label(wrap, text="Hotkey aur tray badalne ke baad Buddy dobara kholna hoga.",
                                  bg=BG, fg=MUTED, font=("Segoe UI", 8), anchor="w")
         self.set_note.pack(fill="x", pady=(10, 0))
+
+    def _fill_hotkey_state(self) -> None:
+        """Settings tab: hotkey chal raha hai ya kisi aur app ne pakra hua hai."""
+        from core.keys import pretty
+
+        spec = str(getattr(self.app, "_hotkey_spec", "") or "")
+        if not spec:
+            self.hotkey_state.configure(text="Hotkey band hai (config.json: 'hotkey').", fg=MUTED)
+            return
+        hk = getattr(self.app, "_hotkey", None)
+        if hk is None:
+            self.hotkey_state.configure(
+                text=(f"{pretty(spec)} — register nahi hua. Kisi aur app ne isay pakra hua hai. "
+                      "config.json mein 'hotkey' badlo, ya check karo: "
+                      "python main.py --hotkey-check ctrl+alt+j"),
+                fg="#e07a76")
+            return
+        self.hotkey_state.configure(text=f"{pretty(spec)} — chal raha hai.", fg="#6fae7f")
 
     @staticmethod
     def _csv(value: str) -> list[str]:

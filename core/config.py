@@ -37,6 +37,10 @@ DEFAULTS: dict[str, Any] = {
     "allow_titles": [],           # khali = default patterns (allow, permission, approve...)
     "allow_keys": "enter",        # allow dialog par kaunsi key
     "allow_interval": 1.5,        # seconds: kitni der mein nayi dialog dekhe
+    # Phase 13: capability layer (uia > ocr > keyboard) — khali = probe se, warna zabardasti
+    "capability_override": "",
+    # Phase 13: redact ke upar extra regex (apne secrets ke liye)
+    "redact_extra_patterns": [],
 }
 
 

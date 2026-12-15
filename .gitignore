@@ -8,3 +8,13 @@ memory/*
 !memory/.gitkeep
 workspace/*
 !workspace/.gitkeep
+
+# Phase 13: runtime data — kabhi git mein nahi
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+screenshots/
+approval_journal*
+fix_loop_journal*
+*.lnk

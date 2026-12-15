@@ -66,6 +66,7 @@ Desktop ka Buddy icon          # wahi cheez, desktop se (ek dafa --shortcut se b
 run.bat                        # console se: same window, args pass hote hain
 run.bat --doctor               # setup check
 run.bat --probe                # Eyes probe: UIA / OCR / keyboard layer kaun chalti hai
+run.bat --hotkey-check ctrl+alt+j   # hotkey free hai? (conflict ho to doosra chuno)
 python main.py                 # window (agar python mein tkinter ho)
 python main.py --shortcut      # Desktop par icon banao (--no-shortcut = hatao)
 python main.py --console       # terminal standby (mic + type)
@@ -83,7 +84,21 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (250 tests)
+Tests: `python -m unittest discover -s tests -t .`  (300 tests)
+
+## Secrets, repo hygiene, hotkey conflict (Phase 13.0b)
+- **`core/redact.py`** — ek hi jagah secrets chhupana: tokens, `Bearer`, URL credentials,
+  private key blocks, `KEY=value`/JSON key-value. Lagta hai audit log, `read_file`,
+  `search_in_files`, panel output aur activity log par. `[REDACTED]` dikhta hai, value kabhi nahi.
+- **`scripts/check_repo.py`** (aur `--doctor` ka **Repo** section) — check karta hai ke
+  `backups/`, `memory/`, `logs/`, `*.db`, `screenshots/`, `approval_journal*` git-ignore hain,
+  aur koi tracked file secret jaisi na lage. `python scripts/check_repo.py` problems par exit 1.
+- **Hotkey conflict** — agar `Ctrl+Alt+B` kisi aur app ne pakra ho to doctor/panel seedha
+  batate hain aur `python main.py --hotkey-check ctrl+alt+j` se naya test kar sakte ho;
+  badalne ke liye `config.json` ka `"hotkey"` ya Settings tab.
+- **`core/capabilities.py`** — layer (`uia` > `ocr` > `keyboard`) ek jagah; `--probe` ise
+  `memory/capabilities.json` mein yaad rakhta hai, baqi steps (13.2+) yahin se poochte hain.
+  `capability_override` sirf testing ke liye.
 
 ## Eyes (Phase 13) — pehla step: probe
 `--probe` kuch **badalta nahi** — sirf batata hai is PC par kaunsi layer chalti hai:
@@ -328,10 +343,12 @@ RuleBrain mein naya pattern: `brain/rule_brain.py` ke `RULES` list mein `(regex,
 ## Structure
 ```
 core/    models, config, logger, registry, executor, projects (2), memory (5), planner (6),
-         routines (9), keys (10), win32 (11), allower (11), probe (13.0)
+         routines (9), keys (10), win32 (11), allower (11), probe (13.0),
+         redact (13.0b), capabilities (13.0b)
 brain/   base.py, direct_brain.py, rule_brain.py, llm_brain.py, buddy_gate.py
 tools/   shell, files, process, git, system, projects, memory, chat, routines, windows,
          eyes (13.0), dummy
+scripts/ check_repo.py (13.0b)
 safety/  policy.py
 ui/      window, panel (12), cli, service, buddy, auth, startup, tray (10), hotkey (10),
          icon (10), doctor (11)
@@ -358,6 +375,8 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)
 | `brain` | `direct` / `rule` / `llm` / `hybrid` |
 | `llm` | host, model, timeout, num_ctx (Phase 8) |
 | `confirm_medium` | medium risk par bhi poocho |
+| `capability_override` | (13.0b) layer zabardasti: `uia`/`ocr`/`keyboard` — sirf testing, khali = probe se |
+| `redact_extra_patterns` | (13.0b) apne secrets ke liye extra regex list (redact ke upar) |
 
 ## Agla kaam
 - **Phase 13 "Eyes"** — 13.0 (probe) ho gaya; agla **13.1** VS Code approval settings

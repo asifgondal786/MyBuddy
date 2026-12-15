@@ -232,6 +232,21 @@ def doctor() -> int:
     else:
         _line(None, "hotkey", "band")
 
+    print("\nRepo")
+    try:
+        from scripts.check_repo import check as repo_check
+
+        rep = repo_check()
+        if rep.problems:
+            more = f" (+{len(rep.problems) - 1} aur)" if len(rep.problems) > 1 else ""
+            _line(False, "git hygiene", rep.problems[0] + more)
+            problems += 1
+        else:
+            _line(True, "git hygiene", f"{rep.tracked} tracked files — ignore list theek")
+        _line(not rep.warnings, "secrets scan", "saaf" if not rep.warnings else rep.warnings[0])
+    except Exception as e:  # git na ho to bhi doctor na mare
+        _line(None, "repo check", f"{type(e).__name__}: {e}")
+
     print("\nEyes (Phase 13)")
     try:
         from core.probe import run_probe, summary_lines

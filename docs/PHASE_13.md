@@ -9,6 +9,7 @@ Buddy ko apps ke **andar** aankhein aur haath dena — magar safely. Har cheez
 | Step | Kya | Status |
 |---|---|---|
 | 13.0 | Probes: UIA / VS Code accessibility / OCR / Win32 input — `--probe` | **ho gaya** |
+| 13.0b | Housekeeping: `core/redact.py`, repo hygiene (`scripts/check_repo.py`), hotkey conflict UX, `core/capabilities.py` | **ho gaya** |
 | 13.1 | VS Code approval settings tool (`tools/vscode.py`, JSONC-safe edit) | agla |
 | 13.2 | Screen reader layer (`core/uia.py`, `core/ocr.py`, `screen_read/find/click`) | pending |
 | 13.3 | Approval Guard (prompt-text policy engine, rules file, rate limit, kill switch) | pending |
@@ -106,3 +107,33 @@ ya VS Code ko flag ke saath kholo: `code --force-renderer-accessibility`.
 UIA missing/ok/blocked, VS Code settings + secrets print na hona, OCR quick/full/fail,
 input probe (SendInput blocked, elevated target, non-Windows skip), layer selection,
 report printing, `eyes_probe` tool aur RuleBrain ("probe chalao").
+
+## Step 13.0b — Housekeeping
+
+1. **`core/redact.py`** — ek hi jagah secrets chhupana. Patterns: private key blocks,
+   `sk-…`/`sk-ant-…`, GitHub/AWS/Slack/Google/Stripe tokens, JWT, `Bearer …`,
+   URL credentials (`scheme://user:pass@host`), aur generic `KEY=value` / `"key": "value"`
+   (sirf jab key ka naam sensitive ho — `max_tokens: 4096` ya `password = self.pw.get()`
+   jaisi harmless/code values nahi chhupati). `config.redact_extra_patterns` se apne regex.
+   - `redact(text)`, `redact_obj(dict)` (secret-naam wali key ki value mask),
+     `find_secrets(text)` (sirf kind+line+col — value kabhi nahi), `has_secret`.
+   - Lagta hai: audit log (args + detail), `read_file` output, `search_in_files` snippet,
+     panel ka result box, window ka Activity log.
+   - Live check: asli VS Code `settings.json` (47 lines) par 1 hit (`openai`, line 18) mila
+     aur redact ke baad 0.
+2. **Repo hygiene** — `scripts/check_repo.py` + `--doctor` ka **Repo** section:
+   - `.gitignore` mein `backups/`, `memory/*`, `logs/*`, `*.db`, `*.db-wal`, `*.db-shm`,
+     `*.sqlite`, `screenshots/`, `approval_journal*`, `fix_loop_journal*`, `*.lnk`.
+   - `git check-ignore` se har sample raasta check hota hai (git na ho to `.gitignore` fallback).
+   - Tracked files ke naam (`settings.json`, `*.env*`, `*.key`, `*.pem`, `id_rsa*`, `*.db`…)
+     aur content (redact detectors) scan hote hain — `tests/` aur `docs/` skip (fake fixtures).
+3. **Hotkey conflict** — `Hotkey.start()` ka error ab kehta hai "kisi aur app ne pakra hua hai"
+   + `--hotkey-check` ka hint. Naya: `python main.py --hotkey-check ctrl+alt+j` (free ho to
+   config hint deta hai, conflict par exit 1). Panel **Settings** tab mein hotkey ka status
+   line (`chal raha hai` / `register nahi hua`). Hotkey-live tests pehle ki tarah clean skip.
+4. **`core/capabilities.py`** — `current_layer()`, `info()`, `remember(report)`, `refresh()`,
+   `at_least(needed)`, `explain()`. `--probe` report ko `memory/capabilities.json` mein
+   likh deta hai (`layer`, `layers`, `checked`). `capability_override` config sirf testing ke liye.
+
+Tests: `test_redact.py` 17, `test_hygiene.py` 12, `test_capabilities.py` 13,
+`test_hotkey_check.py` 8 → suite **250 → 300**.

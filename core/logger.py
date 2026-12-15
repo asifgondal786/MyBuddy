@@ -33,15 +33,20 @@ def _shorten(v: Any, n: int = 300) -> Any:
 
 
 def audit(tool: str, args: dict, risk: str, status: str, detail: str = "", ms: int = 0) -> None:
-    """Audit log: kya, kab, kisne chalaya. logs/audit.jsonl mein JSON lines."""
+    """Audit log: kya, kab, kisne chalaya. logs/audit.jsonl mein JSON lines.
+
+    Phase 13: args/detail redact ho kar likhe jate hain (token/password kabhi log mein nahi).
+    """
+    from core.redact import redact, redact_obj
+
     rec = {
         "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
         "user": getpass.getuser(),
         "tool": tool,
-        "args": {k: _shorten(v) for k, v in args.items()},
+        "args": {k: _shorten(redact_obj(v, str(k))) for k, v in args.items()},
         "risk": risk,
         "status": status,
-        "detail": _shorten(detail, 500),
+        "detail": _shorten(redact(detail), 500),
         "ms": ms,
     }
     with open(cfg.log_dir / "audit.jsonl", "a", encoding="utf-8") as f:

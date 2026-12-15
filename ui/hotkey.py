@@ -115,7 +115,8 @@ class Hotkey:
             code = ctypes.get_last_error()
             self.error = (
                 f"{pretty(self.spec)} register nahi hua (error {code}). "
-                "Koi doosra app isay pakre hue hai? config.json mein 'hotkey' badal do."
+                "Kisi aur app ne isay pakra hua hai — config.json mein 'hotkey' badlo "
+                "(ya try karo: python main.py --hotkey-check ctrl+alt+j)."
             )
             self._tid = 0
             self._ready.set()

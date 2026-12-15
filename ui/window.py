@@ -403,7 +403,9 @@ class BuddyApp:
             panel.update_status()
 
     def _write(self, text: str) -> None:
-        text = text.strip()
+        from core.redact import redact
+
+        text = redact(text.strip())
         if not text:
             return
         if len(text) > 4000:

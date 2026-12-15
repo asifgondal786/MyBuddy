@@ -9,6 +9,7 @@ Desktop se kholna ho to "Buddy.bat" par double-click karo.
   python main.py --mic                -> mic test: bolo, jo samjha wo dikhata hai
   python main.py --doctor             -> poora setup check (mic, brain, tray, memory)
   python main.py --probe              -> Eyes probe: UIA / OCR / keyboard layer kaun chalti hai
+  python main.py --hotkey-check SPEC  -> hotkey free hai? (jaise ctrl+alt+j)
   python main.py --shortcut           -> Desktop par Buddy ka icon banao
   python main.py --no-shortcut        -> Desktop icon hata do
   python main.py --due                -> jo routines due hain, chala kar bahar
@@ -58,6 +59,33 @@ def open_window() -> int:
     return 0
 
 
+def hotkey_check(spec: str | None = None) -> int:
+    """`--hotkey-check ctrl+alt+j` — ye hotkey free hai ya kisi aur app ne pakra hua hai."""
+    from core.config import cfg
+    from ui.hotkey import Hotkey, pretty
+
+    spec = (spec if spec is not None else str(cfg.get("hotkey") or "")).strip()
+    if not spec:
+        print("Hotkey khali hai (band). Jaise: python main.py --hotkey-check ctrl+alt+j")
+        return 0
+    try:
+        hk = Hotkey(spec)
+    except ValueError as e:
+        print(f"[x] Ghalat hotkey: {e}")
+        return 2
+    err = hk.start()
+    hk.stop()
+    if err:
+        print(f"[x] {pretty(spec)} — {err}")
+        print("    Doosra try karo: python main.py --hotkey-check ctrl+alt+j")
+        return 1
+    current = str(cfg.get("hotkey") or "")
+    print(f"[ok] {pretty(spec)} free hai.")
+    if spec.lower() != current.lower():
+        print(f"     config.json mein \"hotkey\": \"{spec}\" set karo (ya Settings tab se).")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     dry = False
     if argv and argv[0] == "--dry-run":
@@ -87,12 +115,17 @@ def main(argv: list[str]) -> int:
         registry.discover()
         return doctor()
     if argv == ["--probe"]:
+        from core.capabilities import remember
         from core.probe import print_report, run_probe
 
         setup_logging()
         report = run_probe()
         print_report(report)
+        remember(report)
+        print("  Layer yaad kar liya: memory/capabilities.json\n")
         return 0 if report.chosen != "none" else 1
+    if argv and argv[0] == "--hotkey-check":
+        return hotkey_check(argv[1] if len(argv) > 1 else None)
     if argv and argv[0] in ("--shortcut", "--no-shortcut"):
         from ui.startup import desktop_shortcut_path, set_desktop_shortcut
 

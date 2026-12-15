@@ -9,6 +9,7 @@ from pathlib import Path
 
 from core.config import cfg
 from core.models import Result, Risk
+from core.redact import redact
 from core.registry import register
 from tools.base import Tool, arg
 from tools.shell import truncate
@@ -43,7 +44,10 @@ class ReadFile(Tool):
         if not p.is_file():
             return Result.failure(f"File nahi mili: {p}")
         text = p.read_text(encoding="utf-8", errors="replace")
-        return Result.success(truncate(text, max_chars), path=str(p), size=len(text))
+        # Phase 13: file ke andar ke tokens/passwords bahar nahi jate.
+        shown = redact(text)
+        return Result.success(truncate(shown, max_chars), path=str(p), size=len(text),
+                              redacted=shown != text)
 
 
 @register
@@ -213,7 +217,8 @@ class SearchInFiles(Tool):
                     with open(fp, "r", encoding="utf-8", errors="ignore") as f:
                         for i, line in enumerate(f, 1):
                             if rx.search(line):
-                                hits.append(f"{fp.relative_to(root)}:{i}: {line.strip()[:200]}")
+                                snippet = redact(line.strip()[:200])
+                                hits.append(f"{fp.relative_to(root)}:{i}: {snippet}")
                                 if len(hits) >= max_results:
                                     return Result.success("\n".join(hits) + "\n...(limit)", count=len(hits))
                 except OSError:
