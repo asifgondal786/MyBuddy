@@ -292,6 +292,30 @@ def doctor() -> int:
         _line(False, "approvals", f"{type(e).__name__}: {e}")
         problems += 1
 
+    print("\nIndex (Phase 13.4)")
+    try:
+        from core import index as _index
+
+        st = _index.status()
+        roots = st["roots"]
+        if roots:
+            _line(True, "index roots", f"{len(roots)}: " + ", ".join(roots[:3]) + (" ..." if len(roots) > 3 else ""))
+        else:
+            _line(None, "index roots", "khali — config `index_roots` set karo (kuch index nahi hoga)")
+        if st["exists"]:
+            _line(True, "index db", f"{st['files']} files, {st['size_kb']} KB, {'FTS5' if st['fts'] else 'LIKE fallback'}")
+        else:
+            _line(None, "index db", "abhi nahi bana (index_build se banega)")
+        if st["paused"]:
+            _line(None, "index state", f"PAUSED — {st['paused_reason']} (index_resume se chalu)")
+        elif st["pause_reason"] == "battery":
+            _line(None, "index state", "battery par pause (index_pause_on_battery=true)")
+        else:
+            _line(True, "index state", "chalu")
+    except Exception as e:  # index toote to doctor na mare
+        _line(False, "index", f"{type(e).__name__}: {e}")
+        problems += 1
+
     print("\nVoice")
     if not _print_devices():
         problems += 1

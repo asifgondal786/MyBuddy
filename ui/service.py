@@ -48,6 +48,7 @@ class BuddyService:
         self._allower: AllowWatcher | None = None
         self._guard: ApprovalWatcher | None = None
         self._kill: KillSwitch | None = None
+        self._index = None
         self._gen = 0
 
     def status(self) -> str:
@@ -74,6 +75,7 @@ class BuddyService:
         self.gate.armed = False
         self._start_scheduler()
         self._start_allower()
+        self._start_index()
         ear = LocalEar()
         ok, err = ear.start()
         self._ear = ear
@@ -95,6 +97,7 @@ class BuddyService:
         self._gen += 1
         self._stop_scheduler()
         self._stop_allower()
+        self._stop_index()
         self._drain(self._modes)
         self._modes.put("QUIT")
         ear = self._ear
@@ -176,6 +179,27 @@ class BuddyService:
         if self._guard:
             self._guard.stop()
             self._guard = None
+
+    def _start_index(self) -> None:
+        """13.4: index watcher sirf tab jab index_roots set hon (warna kuch nahi)."""
+        try:
+            from core import index
+
+            if not index.roots_from_config():
+                return
+            self._index = index.IndexWatcher.from_config()
+            self._index.start()
+        except Exception as e:
+            self._index = None
+            self._routines.put(f"Index watcher start nahi hua: {e}")
+
+    def _stop_index(self) -> None:
+        if self._index:
+            try:
+                self._index.stop()
+            except Exception:
+                pass
+            self._index = None
 
     def _guard_event(self, msg: str) -> None:
         """Approval Guard ke thread se — sirf queue mein daalo."""

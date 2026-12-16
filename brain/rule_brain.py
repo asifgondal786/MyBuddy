@@ -228,6 +228,24 @@ RULES: list[tuple[str, object]] = [
      lambda m, t: Action("approvals_rule_add", {"id": m.group("id"), "action": m.group("act").lower(),
                                                  "command": _q(m.group("cmd"))})),
 
+    # ---- file index (Phase 13.4) ---- (screen/files/search se pehle)
+    (r"(?:files? )?(?:index (?:banao|bana do|build karo|update karo|refresh karo|dobara banao|karo)|"
+     r"index build(?: karo)?)", _opt("index_build")),
+    (r"index (?:me(?:in)?|se) (?P<q>.+?) (?:dhoondo|dhundo|find karo|search karo|khojo)",
+     lambda m, t: Action("index_search", {"query": _q(m.group("q"))})),
+    (r"index search(?: karo)?[::\s]+(?P<q>.+)",
+     lambda m, t: Action("index_search", {"query": _q(m.group("q"))})),
+    (r"index (?:ka )?(?:status|haal|hal)(?: dikhao| batao)?|index dikhao",
+     _opt("index_status")),
+    (r"index (?:ko )?pause(?: karo| kar do)?",
+     lambda m, t: Action("index_pause", {"reason": "user"})),
+    (r"index (?:ko )?(?:resume|wapas chalu)(?: karo| kar do)?|index chalu karo",
+     _opt("index_resume")),
+    (r"index (?:wipe|saaf|delete|khali) karo",
+     _opt("index_wipe")),
+    (r"index se hatao (?P<path>.+)",
+     lambda m, t: Action("index_forget", {"path": _q(m.group("path"))})),
+
     # ---- screen (Phase 13.2) ---- (files/search/start rules se pehle)
     (r"(?:screen|puri screen)(?: par| me(?:in)?)? (?:kya (?:hai|chal raha hai|dikha raha hai)|padho|parho|"
      r"read karo|text (?:padho|dikhao|batao|read karo))", _opt("screen_read")),

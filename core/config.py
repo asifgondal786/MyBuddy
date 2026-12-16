@@ -57,6 +57,16 @@ DEFAULTS: dict[str, Any] = {
     "approval_rate_limit": 10,      # clicks per minute — zyada ho to guard auto-off + notify
     "kill_switch_hotkey": "ctrl+alt+shift+x",
     "approval_state_file": "memory/approval_state.json",
+    # Phase 13.4: file index (SQLite FTS5, LIKE fallback) — default koi root nahi (kuch index nahi)
+    "index_roots": [],
+    "index_deny": [],               # upar extra globs (defaults hamesha lagte hain)
+    "index_max_file_kb": 512,
+    "index_extensions": [],         # khali = default text extensions
+    "index_pause_on_battery": True,
+    "index_db": "memory/index.db",
+    "index_state_file": "memory/index_state.json",
+    "index_poll_seconds": 30,
+    "index_max_files": 20000,
 }
 
 

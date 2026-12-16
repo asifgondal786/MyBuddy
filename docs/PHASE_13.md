@@ -14,7 +14,7 @@ Buddy ko apps ke **andar** aankhein aur haath dena — magar safely. Har cheez
 | 13.1b | Enable the readers (`uiautomation`, `rapidocr`, status in `capabilities.json`, `--probe --vscode-tree`) | **ho gaya** |
 | 13.2 | Screen reader layer (`core/guard.py`, `core/uia.py`, `core/ocr.py`, `core/winput.py`, `tools/screen.py`: `screen_read/find/click/type`, screenshot upgrade) | **ho gaya** |
 | 13.3 | Approval Guard (`core/approvals/`: prompt-text policy engine, rules file, rate limit, kill switch, journal, panel Eyes tab, doctor) | **ho gaya** |
-| 13.4 | File index (SQLite FTS5, incremental, deny-list) | pending |
+| 13.4 | File index (`core/index.py`, `tools/index.py`: SQLite FTS5 + LIKE fallback, incremental, deny-list, watcher, doctor) | **ho gaya** |
 | 13.5 | External AI bridge (local / api / clipboard) | pending |
 | 13.6 | Bounded Copilot fix loop (experimental, off by default) | pending |
 
@@ -386,3 +386,53 @@ example file; 80+ table-driven prompts) + `tests/test_approvals_guard.py` 83 (pr
 actions allow/deny/synonyms/reverify/sensitive/elevated, watcher dedupe/ask/allow/deny/pause/rate
 limit/keyboard layer/rules errors/journal, killswitch, state, rate limiter, tools, RuleBrain) +
 panel Eyes tests → suite **547 → 776** (2 skipped).
+
+## Step 13.4 — File index (FTS5 + LIKE fallback, deny-list, incremental)
+
+### Kya add hua
+- `core/index.py`:
+  - Config: `index_roots` (default `[]` — kuch index nahi), `index_deny`, `index_max_file_kb` (512),
+    `index_extensions` (khali = `DEFAULT_EXTENSIONS` 49 text types; warna sirf wahi = override),
+    `index_pause_on_battery` (true), `index_db` (`memory/index.db`), `index_state_file`,
+    `index_poll_seconds` (30, min 5), `index_max_files` (20000).
+  - `deny_globs()` = `INDEX_DENY` (browser profiles `**/User Data/**`, `AppData/Local/Google/**`,
+    `AppData/Roaming/Mozilla/**`, `Cookies`, `Login Data`, `Web Data`, `Local State`, `key4.db`,
+    `logins.json` ...; `.git/**`, `node_modules/**`, `.venv/**`, `__pycache__/**`, `.ssh/**`, `.aws/**`,
+    `.gnupg/**`, `*.db`/`*.sqlite`) + config `index_deny`; `denied_by()` pehle `core/deny.py` (deny_read)
+    phir index globs — dono lagte hain.
+  - `connect(db, fts=True)` — `files(path PK, name, body, mtime, size, root, indexed_at)` +
+    `files_fts` FTS5 (`unicode61`); FTS5 na ho to LIKE fallback. `has_fts()`.
+  - `build(roots=None, force=False, db=None, fts=True, max_files=None)` — incremental (mtime+size same =
+    unchanged), denied dirs prune + symlink dirs skip (loop safe), symlink files skip, ext / size /
+    binary (null byte) skip, body `redact.redact()` ke baad store, deleted files remove (`removed`),
+    `truncated` cap, stats dict, `last_build` state mein. Paused / battery → `paused=True, reason`.
+  - `search(query, limit=10, db=None, root=None)` — tokens se FTS5 MATCH (`"tok"* AND ...`, `bm25`,
+    `snippet(..., '[', ']')`), error/LIKE fallback; results par **dobara deny-check**, snippet dobara
+    redact, `root` filter (Windows backslash-safe `REPLACE(path, '\', '/')`).
+  - `forget(path)` (file ya folder, absolute/relative/forward-slash), `wipe()` (db + -wal/-shm delete),
+    `status()`, `pause()`/`resume()`/`paused()`/`pause_reason()`, `on_battery()` (psutil optional),
+    `roots_from_config()` (env expand, dedupe, missing skip).
+  - `IndexWatcher` polling thread: `tick()` paused/battery/no-roots → skipped, warna incremental build;
+    `start()`/`stop()`; `from_config()`.
+- `tools/index.py` — 7 tools: `index_build` (SAFE), `index_search` (SAFE), `index_status` (SAFE),
+  `index_forget` (MEDIUM), `index_wipe` (MEDIUM), `index_pause` (SAFE), `index_resume` (SAFE).
+- `brain/rule_brain.py`: "index banao" / "files index karo" / "index build karo" → `index_build`;
+  "index mein 'X' dhoondo" / "index se X dhundo" / "index search karo X" → `index_search`;
+  "index status" / "index ka haal" / "index dikhao" → `index_status`; "index pause" / "index resume" /
+  "index chalu karo"; "index wipe/saaf karo"; "index se hatao <path>" → `index_forget`.
+- `ui/service.py`: `_start_index()` / `_stop_index()` — watcher sirf tab jab `index_roots` set hon.
+- `ui/doctor.py`: **Index (Phase 13.4)** section — roots (khali = warning), db files/size/FTS5,
+  state (chalu / PAUSED / battery pause).
+
+### Live demo (temp tree, planted secrets — real config/index nahi chhua)
+- `index_build` → "2 indexed, 4 scanned, 2 denied | FTS5" (`.env`, `id_rsa`, `node_modules/x.js` skip).
+- `index_search magicneedle` → sirf `notes.md` + `app.py` (snippet mein `[magicneedle]`), `.env`/`id_rsa`
+  kabhi nahi.
+- `index_pause` → `index_build` fail ("paused hai"); `index_resume` → chalu; `index_wipe` → DB delete.
+
+### Tests
+`tests/test_index.py` 82 (config/extensions/deny/roots; build planted `.env`/`id_rsa`/`.ssh`/
+`settings.json`/`Cookies`/`node_modules`/`.git`, big/binary/ext/custom deny, incremental unchanged/
+changed/removed, force, unicode, truncation, redact body+snippet, symlink loop/file/dir; search FTS
++ LIKE fallback + unicode + limit + root + escaping + denied recheck before limit; forget/wipe/pause/
+battery/state corrupt; watcher tick/loop; tools; RuleBrain) → suite **776 → 858** (2 skipped).

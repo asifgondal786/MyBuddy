@@ -8,8 +8,9 @@ keyboard), **13.1** VS Code approval settings tool (prompts kam karne ke liye, J
 edit + backup), **13.1b** readers on (`uiautomation` + `rapidocr-onnxruntime` project
 interpreter mein; OCR on-demand), aur **13.2** screen tools (`screen_read`, `screen_find`,
 `screen_click`, `screen_type` — UIA/OCR layer, sensitive window refuse, default screenshot
-save nahi), aur **13.3** Approval Guard (prompt text padh kar rules se match, default ASK, rate
-limit, kill switch, journal, panel ka **Eyes** tab). Jo kaam sirf aap kar sakte ho uska ledger:
+save nahi), **13.3** Approval Guard (prompt text padh kar rules se match, default ASK, rate
+limit, kill switch, journal, panel ka **Eyes** tab), aur **13.4** file index (SQLite FTS5 + LIKE
+fallback, incremental, deny-list, watcher). Jo kaam sirf aap kar sakte ho uska ledger:
 [docs/USER_TODO.md](docs/USER_TODO.md). Poora plan: [docs/PHASE_13.md](docs/PHASE_13.md).
 Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
 
@@ -26,7 +27,7 @@ Control panel ke 7 tabs:
 | Tab | Kya karta hai |
 |---|---|
 | **Home** | On / Off / Lock, pichhli dafa ka recap, har tab ka shortcut |
-| **Tools** | 66 tools — list se chuno, form bharo, **Chalao** (safety + confirm wahi) |
+| **Tools** | 73 tools — list se chuno, form bharo, **Chalao** (safety + confirm wahi) |
 | **Projects** | registry, Start / Stop / Open folder / Health (sab) |
 | **Routines** | list, "Abhi chalao", "Hatao", naya routine (roz ka waqt ya har X minute) |
 | **Memory** | facts + history, nayi yaad, "Bhool jao" |
@@ -90,7 +91,7 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (776 tests)
+Tests: `python -m unittest discover -s tests -t .`  (858 tests)
 
 ## Secrets, repo hygiene, hotkey conflict (Phase 13.0b)
 - **`core/redact.py`** — ek hi jagah secrets chhupana: tokens, `Bearer`, URL credentials,
@@ -225,6 +226,29 @@ python main.py "approval rule remove: r1"
   section (auto_allow, legacy_allow, rules lint, guard state, kill switch hotkey).
 - `legacy_allow` default `false` — purana blind-Enter allower sirf `auto_allow` + `legacy_allow` dono true
   par chalta hai. Example rules file activate nahi hota jab tak copy na karo.
+
+### File index (13.4) — apni files mein dhoondo (FTS5, secrets kabhi nahi)
+Default koi root nahi — jab tak `config.json` mein `index_roots` na daalo, kuch index nahi hota.
+```
+python main.py "index banao"                      # index_roots scan (incremental; nayi/badli files hi)
+python main.py "index mein 'pytest fixture' dhoondo"   # FTS5 search (LIKE fallback), redacted snippet
+python main.py "index status"                     # db size, files, roots, FTS5?, paused?, battery?
+python main.py "index pause" / "index resume"
+python main.py "index se hatao E:/proj/old"       # sirf index se (disk se nahi)
+python main.py "index wipe karo"                  # poora DB delete (disk safe)
+```
+- **Kabhi index nahi hote:** `core/deny.py` (`.env*`, `*.pem`, `*.key`, `id_rsa*`, `.ssh/**`, `.aws/**`,
+  `*secret*`, `*password*`, `*credentials*`, `settings.json`), browser profiles (`**/User Data/**`,
+  `AppData/Local/Google/**`, `AppData/Roaming/Mozilla/**`, `Cookies`, `Login Data`, `Web Data`,
+  `Local State` ...), `.git/**`, `node_modules/**`, `.venv/**`, `*.db`/`*.sqlite`. Config `index_deny`
+  se extra globs. Search results par deny-check **dobara** hota hai.
+- **Limits:** `index_max_file_kb` (512), `index_extensions` (khali = default text list, warna sirf wahi),
+  `index_max_files` (20000), binary (null byte) skip, symlink dirs follow nahi (loop safe),
+  body + snippet `core/redact.py` se redact.
+- **Watcher:** service chalu ho to har `index_poll_seconds` (30) incremental pass; `index_pause_on_battery`
+  (true) par battery par pause; `index_pause`/`index_resume` state `memory/index_state.json` mein.
+- **SQLite:** `memory/index.db` — `files` table + `files_fts` (FTS5 `unicode61`); FTS5 na ho to LIKE fallback.
+- Doctor: **Index (Phase 13.4)** section. Panel: koi tab nahi (tools + RuleBrain se chalta hai).
 
 ## Apps control + Allow dialogs (Phase 11)
 Buddy tumhari khuli apps dekhta hai, kisi ko saamne laata hai, aur usme keys bhej sakta hai.
@@ -447,10 +471,10 @@ RuleBrain mein naya pattern: `brain/rule_brain.py` ke `RULES` list mein `(regex,
 core/    models, config, logger, registry, executor, projects (2), memory (5), planner (6),
          routines (9), keys (10), win32 (11), allower (11), probe (13.0),
          redact (13.0b), capabilities (13.0b), deny (13.0b), jsonc (13.1),
-         guard (13.2), uia (13.2), ocr (13.2), winput (13.2), approvals/ (13.3)
+         guard (13.2), uia (13.2), ocr (13.2), winput (13.2), approvals/ (13.3), index (13.4)
 brain/   base.py, direct_brain.py, rule_brain.py, llm_brain.py, buddy_gate.py
 tools/   shell, files, process, git, system, projects, memory, chat, routines, windows,
-         eyes (13.0), vscode (13.1), screen (13.2), approvals (13.3), dummy
+         eyes (13.0), vscode (13.1), screen (13.2), approvals (13.3), index (13.4), dummy
 scripts/ check_repo.py (13.0b)
 safety/  policy.py
 ui/      window, panel (12), cli, service, buddy, auth, startup, tray (10), hotkey (10),
@@ -490,11 +514,20 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)
 | `approval_rate_limit` | (13.3) guard ke clicks per minute (default 10; cross → auto-pause) |
 | `kill_switch_hotkey` | (13.3) guard pause karne wala global hotkey (default `ctrl+alt+shift+x`) |
 | `approval_state_file` | (13.3) pause/resume state (default `memory/approval_state.json`) |
+| `index_roots` | (13.4) jin folders ko index karna hai (default `[]` — kuch index nahi) |
+| `index_deny` | (13.4) index deny-list ke upar extra globs |
+| `index_max_file_kb` | (13.4) is se badi file skip (default 512) |
+| `index_extensions` | (13.4) khali = default text extensions; warna sirf wahi |
+| `index_pause_on_battery` | (13.4) battery par index pause (default `true`) |
+| `index_db` | (13.4) index DB path (default `memory/index.db`) |
+| `index_state_file` | (13.4) pause/last-build state (default `memory/index_state.json`) |
+| `index_poll_seconds` | (13.4) watcher polling interval (default 30, min 5) |
+| `index_max_files` | (13.4) ek build mein max files (default 20000) |
 
 ## Agla kaam
 - **Phase 13 "Eyes"** — 13.0 (probe), 13.0b (redaction/hygiene), 13.1 (VS Code approvals),
-  13.1b (readers), 13.2 (screen tools) aur 13.3 (Approval Guard) ho gaye; agla **13.4** file
-  index, phir 13.5 external AI bridge, 13.6 bounded Copilot fix loop.
+  13.1b (readers), 13.2 (screen tools), 13.3 (Approval Guard) aur 13.4 (file index) ho gaye;
+  agla **13.5** external AI bridge, phir 13.6 bounded Copilot fix loop.
   Plan: [docs/PHASE_13.md](docs/PHASE_13.md).
 - **Voice behtar karna**: abhi Windows Speech (SAPI) hai — sirf en-US, aur shor mein
   galat sun leta hai. Agla qadam: wake word ko zyada naam se pehchanna ("buddy", "badi",

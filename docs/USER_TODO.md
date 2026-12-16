@@ -99,13 +99,18 @@ Priority: `zaroori` > `behtar` > `optional`. Jo ho jaye use "Done" mein bhej diy
 - **Status:** open
 
 ### T9 — `index_roots` review + `index_build` (behtar)
-- **Kaam:** 13.4 ke baad `config.json` mein `index_roots` review karo (default: registered projects + Documents),
-  phir `python main.py "index banao"` chalao.
-- **Kyun zaroori:** index sirf inhi folders ka banega; secrets/deny-listed files hamesha skip hain.
-- **Kaise:** `python main.py "index banao"` → `python main.py "index ka haal"` → `python main.py "files mein dhoondo <lafz>"`.
-- **Verify:** `index_status` mein files count > 0, RAM chhoti; `.env`/`id_rsa`/`settings.json` search mein kabhi na aayein.
-- **Blocks:** 13.5 bridge ke index snippets (optional).
-- **Status:** open
+- **Kaam:** `config.json` mein `"index_roots": ["E:/projects", ...]` daalo (sirf wo folders jo index karne hain),
+  phir `python main.py "index banao"` aur `python main.py "index mein '<word>' dhoondo"` chalao.
+- **Kyun zaroori:** default `index_roots` khali hai — jab tak aap roots na do, index khali rehta hai.
+- **Kaise:**
+  1. `config.json` → `"index_roots": ["E:/projects"]` (apne folders; secrets/browser/.git khud skip hote hain).
+  2. `python main.py "index banao"` → "N indexed, ..." aana chahiye.
+  3. `python main.py "index mein 'pytest' dhoondo"` → results (snippet redacted).
+  4. `python main.py "index status"` → roots, files count, FTS5.
+- **Verify:** `.env` / `id_rsa` / `settings.json` / browser profile wali files kabhi results mein na aayein;
+  `--doctor` ke **Index (Phase 13.4)** section mein roots + db dikhein.
+- **Blocks:** 13.4 ka live use; 13.5 bridge ka local context (agar aap chaho).
+- **Status:** open (13.4 ready hai; roots aap ko set karne hain)
 
 ### T10 — Clipboard bridge ka pehla live test (optional)
 - **Kaam:** 13.5 ke baad ek dafa `ask_ai` se clipboard mode chalao, browser mein paste karke jawab copy karo,
