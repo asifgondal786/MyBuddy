@@ -9,7 +9,7 @@ sirf user kar sakta hai wo `docs/USER_TODO.md` (T1–T17) mein.
 | Step | Kya | Status |
 |---|---|---|
 | 14.0 | Audit + housekeeping: hotkey fix (T2), `index_roots` + `index_build` (T9), ask/deny-only `approval_rules.json` (T7), `core/ledger.py`, doctor "Ab kya karna baqi hai" + Ollama message | **ho gaya** |
-| 14.1 | App profiles (`apps.json`, `core/apps.py`, `tools/apps.py`) | pending |
+| 14.1 | App profiles (`apps.json`, `core/apps.py`, `core/app_scan.py`, `tools/apps.py`, RuleBrain routing, doctor Apps section) | **ho gaya** |
 | 14.2 | Voice/mic tuning (`voice/`): wake aliases, fuzzy, threshold, calibration (`--mic --calibrate`), spoken confirm, push-to-talk | pending |
 | 14.3 | Browser control (`core/browser/`, `tools/browser.py`) via Playwright optional (installed Chrome/Edge channel), dedicated profile, deny-list, fake backend tests | pending |
 | 14.4 | VS Code companion extension (`vscode_companion/`) + `core/vscode_bridge.py` + `vscode_status/diagnostics/active_file` | pending |
@@ -71,3 +71,65 @@ tracked files 134; `--doctor` ab hotkey `[ok] Ctrl+Alt+J`, `approval rules 9 loa
 
 **Ledger:** T2 → **DONE** (hotkey set + doctor `[ok]`); T9 update (roots + build ho gaya, sirf review baqi);
 T7 update (ask/deny-only file ready, allow rules user ke haath); naye T12–T17 add.
+
+---
+
+## Step 14.1 — App profiles (`apps.json`)
+
+**Naye modules:** `core/apps.py` (profile model, store, fuzzy alias matching, window matching, action
+checks, launch), `core/app_scan.py` (read-only scan: Start Menu `.lnk` + App Paths registry + registered
+projects + builtin catalog), `tools/apps.py` (9 tools), `memory/apps.example.json` (tracked example).
+
+**Profile fields:** `id`, `name`, `aliases`, `exe`, `launch`, `process`, `window_title_patterns`,
+`default_args`, `working_folder`, `sensitive`, `allowed_actions` (`open/focus/close/type/click`),
+`source_hint` (`manual|builtin|start_menu|app_paths|project`). Config key: `apps_file`
+(default `memory/apps.json`).
+
+**Tools (9 naye → total 89):**
+- `apps_list` (SAFE) — profiles table: id, name, SENSITIVE flag, actions (`all` ya list), source, target.
+- `apps_scan` (SAFE; `save=true` → **DANGEROUS confirm**) — read-only proposals; save sirf confirm ke baad,
+  pehle se maujood skip. Likely-sensitive apps `SENSITIVE: <lafz>` ke saath aate hain.
+- `app_profile_add` (MEDIUM) / `app_profile_remove` (MEDIUM) — manual add/remove; `sensitive` na do to
+  auto-detect (keepass/bank/cmd/registry/task manager/terminal/settings...).
+- `app_open` (MEDIUM) — profile ka exe/launch + default_args + working_folder se launch; unknown →
+  **"kaunsi app?" + suggestions** (`unknown=true`); sensitive → refuse.
+- `app_focus` (MEDIUM) — process/title pattern se window dhoondo, guard check, foreground lao.
+- `app_close` (**DANGEROUS → confirm**) — WM_CLOSE; app khud "save?" poochega; sensitive refuse.
+- `app_type` (MEDIUM) / `app_click` (MEDIUM) — focus ke baad 13.2 ke `ScreenType`/`ScreenClick` ko reuse
+  (wahi UIA/OCR re-verify + sensitive/elevated guard); profile ki `allowed_actions` check hoti hai.
+
+**Safety:** sensitive profile par koi action nahi (open/focus/close/type/click sab refuse); sensitive
+window (`core/guard.py`) par focus/close/type/click refuse; `app_close` hamesha confirm; unknown app
+guess nahi karta — poochta hai.
+
+**Fuzzy alias matching:** exact id → exact alias/slug/exe stem → fuzzy (`rapidfuzz` optional, warna
+`difflib.SequenceMatcher` fallback; threshold 0.78; tie → `ambiguous` + suggestions). Scan ke proposals
+mein shorthand aliases: Visual Studio Code → `vscode`, `vs code`, `code`; Google Chrome → `chrome`,
+`browser`; Edge → `edge`; aur App Paths ka `chrome.exe`/`Code.exe` usi app profile mein merge hota hai.
+
+**RuleBrain:** "vscode kholo" → `app_open`; "chrome pe jao" / "saamne lao" / "switch to" → `app_focus`;
+"notepad band karo" / "close karo X" → `app_close`; "apps ki list" → `apps_list`; "apps scan karo" →
+`apps_scan`; "app add karo <id> <path>" → `app_profile_add`; "app hatao <id>" → `app_profile_remove`;
+"vscode me type karo ..." → `app_type`; "vscode me Save par click karo" → `app_click`. Agar `apps.json`
+mein profiles hain aur naam unknown hai → `app_open` (tool "kaunsi app?" poochta hai); profiles na hon to
+purana behaviour (`open_app`/`window_focus`/`process_stop`) barqarar.
+
+**Approvals source detection:** `sources.detect_source(title, process)` ab window ko app profile se match
+karke (profile id/name/source_hint mein copilot/cline/claude) source nikalta hai — default VS Code profile
+`unknown` hi rehta hai (title se Copilot/Cline/Claude pehle hi pakde jate hain).
+
+**Demo (is PC par):** `apps_scan` → 133 proposals (23 sensitive) pehli dafa; shorthand/dedupe ke baad
+**125 profiles, 19 sensitive** save hue (`memory/apps.json`). Real test: `app_open notepad` → startfile,
+`app_focus notepad` → "Saamne aa gayi: Notepad (Notepad.exe)", `app_close notepad` (confirm) → close;
+`cmd` / `regedit` open → sensitive refusal. Phrases: "vscode kholo" → `app_open visual-studio-code`,
+"vscod kholo" (typo) → `visual-studio-code`, "chrome pe jao" → `app_focus google-chrome`,
+"notepad band karo" → `app_close notepad`.
+
+**Tests:** `tests/test_apps.py` **106 tests** (model/validate, sensitive heuristic, store, resolve/fuzzy/
+fallback/ambiguous, window matching, action checks, launch DI, scan with fake Start Menu/App Paths/projects,
+save proposals, 9 tools via executor with confirm, RuleBrain routing, approvals source, doctor apps section).
+Suite: **1180 OK (2 skipped)** (1074 → 1180, +106). Doctor: naya **Apps (Phase 14.1)** section +
+`rapidfuzz` Packages mein.
+
+**Ledger:** T17 update — 125 profiles saved (19 sensitive auto-marked); user review + apni sensitive apps
+mark karna baqi.

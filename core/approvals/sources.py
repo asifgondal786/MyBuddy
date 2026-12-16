@@ -8,6 +8,26 @@ from __future__ import annotations
 SOURCES = ("copilot", "cline", "claude-code", "unknown")
 
 
+def _from_app_profile(title: str, process: str) -> str:
+    """Window kis app profile ki hai (Phase 14.1) — profile ka naam/id/source_hint se source."""
+    try:
+        from core import apps
+
+        prof = apps.app_for_window(title or "", process or "")
+    except Exception:
+        return ""
+    if prof is None:
+        return ""
+    hint = f"{prof.id} {prof.name} {prof.source_hint}".lower()
+    if "claude" in hint:
+        return "claude-code"
+    if "cline" in hint:
+        return "cline"
+    if "copilot" in hint:
+        return "copilot"
+    return ""
+
+
 def detect_source(title: str = "", process: str = "") -> str:
     t = (title or "").lower()
     p = (process or "").lower()
@@ -17,7 +37,7 @@ def detect_source(title: str = "", process: str = "") -> str:
         return "cline"
     if "copilot" in t or "copilot" in p:
         return "copilot"
-    return "unknown"
+    return _from_app_profile(title, process) or "unknown"
 
 
 def normalize_sources(raw) -> tuple[str, ...]:

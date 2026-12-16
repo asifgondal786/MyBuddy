@@ -164,6 +164,7 @@ OPTIONAL_PACKAGES = (
     ("psutil", "psutil", "battery pause (13.4)"),
     ("watchdog", "watchdog", "file watcher (optional)"),
     ("pyperclip", "pyperclip", "clipboard fallback (13.5)"),
+    ("rapidfuzz", "rapidfuzz", "fuzzy app/voice match (14.1, optional — difflib fallback)"),
 )
 
 
@@ -193,6 +194,23 @@ def optional_packages() -> list[tuple[bool | None, str, str]]:
 def _line(ok: bool | None, label: str, detail: str = "") -> None:
     mark = "[ok]  " if ok else ("[!]   " if ok is None else "[x]   ")
     print(f"  {mark}{label:<26}{detail}")
+
+
+def apps_section() -> list[tuple[bool | None, str, str]]:
+    """Apps (Phase 14.1): profiles count, sensitive count, file path."""
+    from core import apps as _apps
+
+    try:
+        store = _apps.AppStore()
+        profs, errs = store.load()
+    except Exception as e:
+        return [(False, "apps", f"{type(e).__name__}: {e}")]
+    if errs:
+        return [(False, "apps file", f"{len(errs)} error: {errs[0]}")]
+    if not profs:
+        return [(None, "apps", "koi app profile nahi — 'apps scan karo' se banao (apps.json)")]
+    sens = sum(1 for p in profs.values() if p.sensitive)
+    return [(True, "apps", f"{len(profs)} profiles, {sens} sensitive — {store.path}")]
 
 
 def todo_section() -> tuple[bool | None, str, str, list[str]]:
@@ -312,6 +330,13 @@ def doctor() -> int:
     except Exception as e:  # probe toota to doctor na mare
         _line(False, "probe", f"{type(e).__name__}: {e}")
         problems += 1
+
+    print("\nApps (Phase 14.1)")
+    try:
+        for ok, label, detail in apps_section():
+            _line(ok, label, detail)
+    except Exception as e:  # apps toote to doctor na mare
+        _line(False, "apps", f"{type(e).__name__}: {e}")
 
     print("\nApprovals (Phase 13.3)")
     try:

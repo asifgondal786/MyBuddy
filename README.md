@@ -94,7 +94,7 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (1074 tests — Phase 14.0 tak)
+Tests: `python -m unittest discover -s tests -t .`  (1180 tests — Phase 14.1 tak)
 
 ## Secrets, repo hygiene, hotkey conflict (Phase 13.0b)
 - **`core/redact.py`** — ek hi jagah secrets chhupana: tokens, `Bearer`, URL credentials,
@@ -303,6 +303,21 @@ Phase 14 ka poora record: [docs/PHASE_14.md](docs/PHASE_14.md). Step 14.0 mein:
 - **`core/ledger.py`** — `docs/USER_TODO.md` ka `## Open items` parse karta hai (priority order).
 - **Doctor** ke aakhir mein **"Ab kya karna baqi hai"** section: open ledger items ek-ek line par
   (`[zaroori] T1 — ...`), aur Ollama band hone par saaf message (rules se chalega, LLM optional T15).
+
+### App profiles (Phase 14.1) — `apps.json`
+- **`core/apps.py`** — app profile model + `AppStore` (`memory/apps.json`, config `apps_file`): `id`,
+  `aliases`, `exe`/`launch`, `process`, `window_title_patterns`, `default_args`, `working_folder`,
+  `sensitive`, `allowed_actions`, `source_hint`. Fuzzy alias matching: rapidfuzz (optional) → difflib.
+- **`core/app_scan.py`** — read-only scan: Start Menu shortcuts + App Paths registry + registered projects
+  + builtin catalog; likely-sensitive apps (`SENSITIVE: <lafz>`) auto-mark; save sirf confirm ke baad.
+- **Tools:** `apps_list`, `apps_scan` (save=true → confirm), `app_profile_add`, `app_profile_remove`,
+  `app_open`, `app_focus`, `app_close` (DANGEROUS → confirm), `app_type`, `app_click` (13.2 ke
+  `ScreenType`/`ScreenClick` reuse). Sensitive app par koi action nahi; unknown app → "kaunsi app?" + suggestions.
+- **Phrases:** `vscode kholo` / `vscod kholo` (typo) → `app_open`; `chrome pe jao` → `app_focus`;
+  `notepad band karo` → `app_close`; `apps ki list`; `apps scan karo`; `app add karo <id> <path>`;
+  `vscode me type karo ...`; `vscode me Save par click karo`.
+- **Doctor:** naya **Apps (Phase 14.1)** section (profiles, sensitive count, path).
+- Is PC par: **125 profiles, 19 sensitive**; Notepad real open/focus/close test ho chuka.
 
 ## Apps control + Allow dialogs (Phase 11)
 Buddy tumhari khuli apps dekhta hai, kisi ko saamne laata hai, aur usme keys bhej sakta hai.
@@ -589,6 +604,7 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)
 | `fix_loop_test_command` | (13.6) khali = auto-detect (`tests/` → unittest, warna pytest) |
 | `fixloop_state_file` | (13.6) state (default `memory/fixloop_state.json`) |
 | `fixloop_journal_file` | (13.6) journal (default `memory/fixloop_journal.jsonl`) |
+| `apps_file` | (14.1) app profiles JSON (default `memory/apps.json`; example `memory/apps.example.json`) |
 
 ## Final handover (Phase 13.7)
 

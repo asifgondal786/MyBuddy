@@ -87,6 +87,16 @@ def _project(name: str):
         return None
 
 
+def _app_resolve(name: str):
+    """App profile dhoondo (Phase 14.1). (profile | None, info)."""
+    try:
+        from core.apps import AppStore
+
+        return AppStore().resolve(_q(name))
+    except Exception:
+        return None, {"has_profiles": False, "suggestions": [], "reason": "error"}
+
+
 def _open(target: str) -> Action | None:
     """'X kholo' -> URL / project / folder / file / app, jo bhi theek baithe."""
     t = FOLDER_WORD.sub("", _q(target)).strip()
@@ -105,6 +115,11 @@ def _open(target: str) -> Action | None:
         return Action("read_file", {"path": t})
     if _looks_path(t):
         return Action("open_folder", {"path": t})  # saaf error: folder nahi mila
+    prof, info = _app_resolve(t)
+    if prof:
+        return Action("app_open", {"app": prof.id})
+    if info.get("has_profiles"):
+        return Action("app_open", {"app": t})  # tool "kaunsi app?" + suggestions dega
     return Action("open_app", {"app": t})
 
 
@@ -119,7 +134,46 @@ def _stop(name: str) -> Action:
     proj = _project(name)
     if proj:
         return Action("project_stop", {"name": proj.name})
+    prof, _info = _app_resolve(name)
+    if prof:
+        return Action("app_close", {"app": prof.id})
     return Action("process_stop", {"name": _q(name)})
+
+
+def _focus(name: str) -> Action:
+    prof, _info = _app_resolve(name)
+    if prof:
+        return Action("app_focus", {"app": prof.id})
+    return Action("window_focus", {"match": _q(name)})
+
+
+def _close(name: str) -> Action:
+    prof, _info = _app_resolve(name)
+    if prof:
+        return Action("app_close", {"app": prof.id})
+    return Action("window_close", {"match": _q(name)})
+
+
+def _app_add(app_id: str, target: str) -> Action:
+    t = _q(target)
+    d = {"id": app_id.lower(), "name": app_id, "launch": t}
+    if t.lower().endswith(".exe"):
+        d["exe"] = t
+    return Action("app_profile_add", d)
+
+
+def _app_type(m, _t):
+    prof, _info = _app_resolve(m.group("app"))
+    if not prof:
+        return None
+    return Action("app_type", {"app": prof.id, "text": _q(m.group("text"))})
+
+
+def _app_click(m, _t):
+    prof, _info = _app_resolve(m.group("app"))
+    if not prof:
+        return None
+    return Action("app_click", {"app": prof.id, "name": _q(m.group("btn"))})
 
 
 def _command(cmd: str) -> Action:
@@ -271,6 +325,19 @@ RULES: list[tuple[str, object]] = [
     (r"index se hatao (?P<path>.+)",
      lambda m, t: Action("index_forget", {"path": _q(m.group("path"))})),
 
+    # ---- app profiles (Phase 14.1) ---- (screen/windows rules se pehle)
+    (r"(?:apps?|app profiles?) (?:ki )?list(?: dikhao| batao| show)?|apps? list|apps? dikhao|app profiles?",
+     _opt("apps_list")),
+    (r"(?:apps?|app profiles?) (?:scan|dhoondo|find)(?: karo| chalao)?|apps? scan(?: karo)?",
+     _opt("apps_scan")),
+    (r"app add karo (?P<id>[\w.-]+) (?P<path>.+)",
+     lambda m, t: _app_add(m.group("id"), m.group("path"))),
+    (r"(?:app hatao|app remove(?: karo)?|app profile hatao) (?P<id>[\w.-]+)",
+     lambda m, t: Action("app_profile_remove", {"id": m.group("id").lower()})),
+    (r"(?P<app>.+?) (?:me(?:in)?|par) (?:type karo|likho|type kar do)[:\s]+(?P<text>.+)", _app_type),
+    (r"(?P<app>.+?) (?:me(?:in)?|par) (?P<btn>.+?) (?:button|btn) (?:par|pe) click karo", _app_click),
+    (r"(?P<app>.+?) (?:me(?:in)?|par) (?P<btn>.+?) (?:par|pe) click karo", _app_click),
+
     # ---- screen (Phase 13.2) ---- (files/search/start rules se pehle)
     (r"(?:screen|puri screen)(?: par| me(?:in)?)? (?:kya (?:hai|chal raha hai|dikha raha hai)|padho|parho|"
      r"read karo|text (?:padho|dikhao|batao|read karo))", _opt("screen_read")),
@@ -349,17 +416,17 @@ RULES: list[tuple[str, object]] = [
     (r"(?:windows|apps|khuli windows|window list)(?: ki list| list| dikhao| batao| show)?",
      _opt("window_list")),
     (r"(?:switch to|go to) (?P<app>.+)",
-     lambda m, t: Action("window_focus", {"match": _q(m.group("app"))})),
+     lambda m, t: _focus(m.group("app"))),
     (r"(?P<app>.+?) (?:pe|par) (?:jao|jaiye|chalo|switch karo|le chalo)",
-     lambda m, t: Action("window_focus", {"match": _q(m.group("app"))})),
+     lambda m, t: _focus(m.group("app"))),
     (r"(?P<app>.+?) (?:focus karo|focus kar do|saamne lao|foreground karo)",
-     lambda m, t: Action("window_focus", {"match": _q(m.group("app"))})),
+     lambda m, t: _focus(m.group("app"))),
     (r"(?:enter|ok|okay) (?:dabao|daba do|maro|press karo|press do)",
      lambda m, t: Action("send_keys", {"keys": "enter"})),
     (r"(?:allow|approve|permission) (?:kar do|karo|de do|do|dedo)",
      lambda m, t: Action("allow_prompt", {})),
     (r"(?:window )?(?:band karo|close karo) (?P<app>.+)",
-     lambda m, t: Action("window_close", {"match": _q(m.group("app"))})),
+     lambda m, t: _close(m.group("app"))),
 
     # ---- memory (Phase 5) ----
     (r"(?:yaad rakho|yaad rakh|yaad rakhe|remember|note karo|note kar lo) (?P<rest>.+)",

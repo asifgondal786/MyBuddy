@@ -217,3 +217,12 @@ Kuch bhi ghalat lage to: `approvals pause` / `index pause` / `fix loop rok do` /
 - **Index** ab 8 registered projects par bana hua hai (3233 files, FTS5, ~88 MB) — `index status` se dekho.
 - Naye ledger items: T12 (VS Code + Copilot Chat probe), T13 (browser profile login), T14 (companion
   extension), T15 (Ollama optional), T16 (mic calibration), T17 (apps.json review).
+
+## 9) Phase 14.1 — app profiles (`apps.json`)
+
+- `apps ki list` → profiles table (id, naam, SENSITIVE, actions, source).
+- `apps scan karo` → proposals dikhta hai (kuch save nahi); save confirm ke baad hota hai.
+- `vscode kholo`, `chrome pe jao`, `notepad band karo` ab app profile se chalte hain (typo bhi:
+  `vscod kholo`). Sensitive app (cmd, registry, task manager, terminal...) par Buddy kuch nahi karega.
+- Naya profile: `app add karo <id> <exe path>`; hatana ho to `app hatao <id>`. File: `memory/apps.json`.
+- Doctor ke **Apps (Phase 14.1)** section mein count + sensitive count dikhta hai.

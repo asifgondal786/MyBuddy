@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "_note": "Example app profiles. Asli file memory/apps.json hai (apps_scan se banti hai). Copy karke edit kar sakte ho; sensitive app par \"sensitive\": true rakho.",
+  "apps": {
+    "vscode": {
+      "id": "vscode",
+      "name": "Visual Studio Code",
+      "aliases": ["vscode", "vs code", "code"],
+      "exe": "C://Users//you//AppData//Local//Programs//Microsoft VS Code//Code.exe",
+      "launch": "code",
+      "process": ["Code.exe"],
+      "window_title_patterns": ["*Visual Studio Code*"],
+      "default_args": [],
+      "working_folder": "",
+      "sensitive": false,
+      "allowed_actions": ["open", "focus", "close", "type", "click"],
+      "source_hint": "start_menu"
+    },
+    "chrome": {
+      "id": "chrome",
+      "name": "Google Chrome",
+      "aliases": ["chrome", "google chrome", "browser"],
+      "exe": "C://Program Files//Google//Chrome//Application//chrome.exe",
+      "launch": "",
+      "process": ["chrome.exe"],
+      "window_title_patterns": ["*Google Chrome*"],
+      "default_args": [],
+      "working_folder": "",
+      "sensitive": false,
+      "allowed_actions": ["open", "focus", "close", "type", "click"],
+      "source_hint": "app_paths"
+    },
+    "notepad": {
+      "id": "notepad",
+      "name": "Notepad",
+      "aliases": ["notepad", "note pad"],
+      "exe": "",
+      "launch": "notepad.exe",
+      "process": ["notepad.exe"],
+      "window_title_patterns": ["*Notepad*"],
+      "default_args": [],
+      "working_folder": "",
+      "sensitive": false,
+      "allowed_actions": ["open", "focus", "close", "type", "click"],
+      "source_hint": "builtin"
+    },
+    "keepass": {
+      "id": "keepass",
+      "name": "KeePass",
+      "aliases": ["keepass", "password manager"],
+      "exe": "",
+      "launch": "C://Program Files//KeePass//KeePass.exe",
+      "process": ["KeePass.exe"],
+      "window_title_patterns": ["*KeePass*"],
+      "default_args": [],
+      "working_folder": "",
+      "sensitive": true,
+      "allowed_actions": [],
+      "source_hint": "start_menu"
+    }
+  }
+}

@@ -90,6 +90,8 @@ DEFAULTS: dict[str, Any] = {
     "fix_loop_test_command": "",    # khali = auto-detect (tests/ -> unittest, warna pytest)
     "fixloop_state_file": "memory/fixloop_state.json",
     "fixloop_journal_file": "memory/fixloop_journal.jsonl",
+    # Phase 14.1: app profiles (apps.json) — sensitive app par koi action nahi
+    "apps_file": "memory/apps.json",
 }
 
 

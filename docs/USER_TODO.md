@@ -215,7 +215,7 @@ hain jo aap hi kar sakte ho. Ledger aakhri baar Phase 14.6 (final handover) par 
 - **Verify:** `python main.py "notepad band karo"` jaisa command sensitive app par refuse ho; non-sensitive
   app (jaise Notepad) open/focus ho.
 - **Blocks:** 14.1 ka live app control (bina profile ke Buddy poochta hai "kaunsi app?").
-- **Status:** open (14.1 apps_scan + profiles ready; review aap ka kaam)
+- **Status:** open (14.1: `memory/apps.json` mein 125 profiles save ho gaye — 19 sensitive auto-mark; aap review karo aur apni sensitive apps mark karo)
 
 ## Done
 
