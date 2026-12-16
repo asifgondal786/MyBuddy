@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "_note": "Yeh example hai — activate karne ke liye copy karke memory/approval_rules.json banao aur apne hisab se edit karo. Sirf un commands ko allow karo jin par aap bharosa karte ho.",
+  "rules": [
+    {
+      "id": "allow-pytest",
+      "action": "allow",
+      "command": "^pytest\\b",
+      "prompt": "",
+      "source": [],
+      "note": "pytest (koi bhi args)"
+    },
+    {
+      "id": "allow-py-pytest",
+      "action": "allow",
+      "command": "^python(\\.exe)? -m pytest\\b",
+      "prompt": "",
+      "source": [],
+      "note": "python -m pytest"
+    },
+    {
+      "id": "allow-git-read",
+      "action": "allow",
+      "command": "^git (status|diff|log)\\b",
+      "prompt": "",
+      "source": [],
+      "note": "git read-only"
+    },
+    {
+      "id": "allow-ruff",
+      "action": "allow",
+      "command": "^ruff\\b",
+      "prompt": "",
+      "source": [],
+      "note": "ruff check/format"
+    },
+    {
+      "id": "deny-git-push",
+      "action": "deny",
+      "command": "\\bgit push\\b",
+      "prompt": "",
+      "source": [],
+      "note": "push hamesha khud karo"
+    },
+    {
+      "id": "deny-install",
+      "action": "deny",
+      "command": "\\b(pip3?|npm|yarn|pnpm)\\s+(install|add|uninstall|publish)\\b",
+      "prompt": "",
+      "source": [],
+      "note": "packages khud install karo"
+    },
+    {
+      "id": "deny-delete",
+      "action": "deny",
+      "command": "\\b(rm|del|erase|rmdir|rd)\\b",
+      "prompt": "",
+      "source": [],
+      "note": "delete hamesha ask"
+    },
+    {
+      "id": "deny-remote-exec",
+      "action": "deny",
+      "command": "(curl|wget|iwr|invoke-webrequest)[^\\n|]*\\|\\s*(iex|sh|bash|zsh|pwsh|powershell|cmd)\\b",
+      "prompt": "",
+      "source": [],
+      "note": "download karke shell mein chalana"
+    },
+    {
+      "id": "deny-powershell-enc",
+      "action": "deny",
+      "command": "powershell(\\.exe)?\\b[^\\n]*\\s-(e|en|enc|encodedcommand)\\b",
+      "prompt": "",
+      "source": [],
+      "note": "encoded powershell"
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import threading
 from brain.buddy_gate import BuddyGate
 from core import registry
 from core.allower import AllowWatcher
+from core.approvals import ApprovalWatcher, KillSwitch
 from core.config import cfg
 from core.logger import setup_logging
 from core.memory import safe_memory
@@ -45,6 +46,8 @@ class BuddyService:
         self._routines: queue.Queue[str] = queue.Queue()
         self._scheduler: Scheduler | None = None
         self._allower: AllowWatcher | None = None
+        self._guard: ApprovalWatcher | None = None
+        self._kill: KillSwitch | None = None
         self._gen = 0
 
     def status(self) -> str:
@@ -127,9 +130,12 @@ class BuddyService:
     def drain_routines(self) -> list[str]:
         return self._drain(self._routines)
 
-    # ---------- Phase 11: allow dialogs ----------
+    # ---------- Phase 11/13.3: allow dialogs ----------
     def _start_allower(self) -> None:
-        if not cfg.get("auto_allow"):
+        """13.3 Approval Guard hamesha chalta hai (default ask). Purana allower sirf
+        auto_allow + legacy_allow dono true hon to (default dono false)."""
+        self._start_guard()
+        if not (cfg.get("auto_allow") and cfg.get("legacy_allow")):
             return
         try:
             self._allower = AllowWatcher.from_config(on_action=self._allow_done)
@@ -142,6 +148,41 @@ class BuddyService:
         if self._allower:
             self._allower.stop()
             self._allower = None
+        self._stop_guard()
+
+    def _start_guard(self) -> None:
+        if self._guard:
+            return
+        try:
+            self._guard = ApprovalWatcher.from_config(on_notify=self._guard_event)
+            self._guard.start()
+        except (OSError, ValueError, TypeError) as e:
+            self._guard = None
+            self._routines.put(f"Approval Guard start nahi hua: {e}")
+            return
+        try:
+            self._kill = KillSwitch(on_kill=self._kill_done)
+            err = self._kill.start()
+            if err:
+                self._routines.put(f"Kill switch hotkey nahi laga: {err}")
+        except Exception as e:
+            self._kill = None
+            self._routines.put(f"Kill switch start nahi hua: {e}")
+
+    def _stop_guard(self) -> None:
+        if self._kill:
+            self._kill.stop()
+            self._kill = None
+        if self._guard:
+            self._guard.stop()
+            self._guard = None
+
+    def _guard_event(self, msg: str) -> None:
+        """Approval Guard ke thread se — sirf queue mein daalo."""
+        self._routines.put(msg)
+
+    def _kill_done(self, _rec) -> None:
+        self._routines.put("Approval Guard PAUSED — kill switch dabaya. `approvals resume` se wapas chalu karo.")
 
     def _allow_done(self, window, keys) -> None:
         self._routines.put(f"Allow kiya: {window.title}  ({window.process})  [{keys}]")

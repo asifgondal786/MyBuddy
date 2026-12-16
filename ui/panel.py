@@ -89,6 +89,7 @@ class Panel(tk.Frame):
             ("Routines", self._routines),
             ("Memory", self._memory),
             ("Voice", self._voice),
+            ("Eyes", self._eyes),
             ("Settings", self._settings),
         ):
             frame = tk.Frame(self.nb, bg=BG)
@@ -209,6 +210,8 @@ class Panel(tk.Frame):
                 self._fill_home()
             elif name == "Settings":
                 self._fill_hotkey_state()
+            elif name == "Eyes":
+                self._eyes_refresh_label()
         except Exception:
             pass
 
@@ -667,6 +670,52 @@ class Panel(tk.Frame):
             return buf.getvalue()
 
         self._run(run, lambda text: self._show(self.voice_out, text if isinstance(text, str) else str(text)))
+
+    # ================= Eyes (Phase 13.3 Approval Guard) =================
+    def _eyes(self, parent):
+        bar = tk.Frame(parent, bg=BG)
+        bar.pack(fill="x", padx=16, pady=(14, 8))
+        self._btn(bar, "Status", self._eyes_status, GREEN, "white", True).pack(side="left")
+        self._btn(bar, "Pause", lambda: self._eyes_do("approvals_pause", {"reason": "panel"})).pack(side="left", padx=(6, 0))
+        self._btn(bar, "Resume", lambda: self._eyes_do("approvals_resume", {})).pack(side="left", padx=(6, 0))
+        self._btn(bar, "Journal", self._eyes_journal).pack(side="left", padx=(6, 0))
+        self._btn(bar, "Rules", lambda: self._eyes_do("approvals_rules_show", {})).pack(side="left", padx=(6, 0))
+        self.eyes_state = tk.Label(bar, text="", bg=BG, fg=MUTED, font=("Segoe UI", 9))
+        self.eyes_state.pack(side="right")
+
+        self.eyes_out = self._text(parent, height=18)
+        self.eyes_out.pack(fill="both", expand=True, padx=16, pady=(0, 14))
+        self._show(self.eyes_out,
+                   "Approval Guard (13.3): prompt text padh kar rules se match karta hai; default ASK (kuch click nahi).\n"
+                   "Kill switch hotkey guard ko foran pause karta hai (config: kill_switch_hotkey).\n"
+                   "Status | Pause | Resume | Journal | Rules")
+        self._eyes_refresh_label()
+
+    def _eyes_status(self) -> None:
+        from core.approvals import status_text
+        self._show(self.eyes_out, status_text())
+        self._eyes_refresh_label()
+
+    def _eyes_journal(self) -> None:
+        from core.approvals import journal
+        self._show(self.eyes_out, journal.format_tail(20))
+
+    def _eyes_do(self, tool: str, args: dict) -> None:
+        self.exec_action(Action(tool, args), self.eyes_out)
+        self._eyes_refresh_label()
+
+    def _eyes_refresh_label(self) -> None:
+        try:
+            from core.approvals import status
+            st = status()
+            state = ("paused: " + (st["paused_reason"] or "haan")) if st["paused"] else "chal raha hai (ask default)"
+            self.eyes_state.configure(
+                text=f"{state} | rules: {st['rules_count']} | legacy_allow: {'on' if st['legacy_allow'] else 'off'}")
+        except Exception as e:
+            try:
+                self.eyes_state.configure(text=f"status fail: {e}")
+            except Exception:
+                pass
 
     # ================= Settings =================
     def _settings(self, parent):

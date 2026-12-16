@@ -40,11 +40,11 @@ Priority: `zaroori` > `behtar` > `optional`. Jo ho jaye use "Done" mein bhej diy
 - **Kaam:** `config.json` mein `"auto_allow": false` confirm karo (legacy title-match + blind Enter wala allower
   tab tak band rahe jab tak 13.3 Approval Guard na aa jaye).
 - **Kyun zaroori:** `auto_allow: true` ka matlab hai bina prompt padhe Enter — Phase 13 ke security model ke khilaf.
-- **Kaise:** `config.json` kholo → `"auto_allow": false`; ya `python main.py --doctor` mein **Eyes** section
-  ka `auto_allow / legacy_allow` line dekho (13.3 ke baad).
-- **Verify:** `--doctor` mein dono `off` dikhein (13.3 ke baad; abhi `auto_allow` doctor mein nahi aata).
+- **Kaise:** `config.json` kholo → `"auto_allow": false`; `python main.py --doctor` ke **Approvals (Phase 13.3)**
+  section mein `auto_allow (legacy)` aur `legacy_allow` dono `off` dikhne chahiye.
+- **Verify:** `--doctor` mein dono `off` (abhi off hain — config default false, doctor check kar leta hai).
 - **Blocks:** 13.3 Approval Guard ka safe default.
-- **Status:** open
+- **Status:** done (13.3 ke doctor check se confirm: dono off)
 
 ### T4 — `safe-dev` approvals apply karo (behtar)
 - **Kaam:** T1 ke baad `vscode approvals set karo` bolo (confirm karo), phir selftest steps follow karo.
@@ -67,23 +67,16 @@ Priority: `zaroori` > `behtar` > `optional`. Jo ho jaye use "Done" mein bhej diy
 - **Blocks:** 13.3 ke rules ka Cline/Claude Code ke liye sahi hona.
 - **Status:** open
 
-### T6 — `editor.accessibilitySupport: "on"` apply karo (behtar)
-- **Kaam:** `python main.py "vscode accessibility dikhao"` se dry-run diff dekho, phir khud settings.json mein
-  `"editor.accessibilitySupport": "on"` daalo (ya diff follow karo), VS Code restart karo, aur
-  `python main.py --probe --vscode-tree` chalao.
+### T6 — `editor.accessibilitySupport: "on"` apply karo (behtar) — **DONE**
+- **Kaam:** `editor.accessibilitySupport` ko `"on"` karna (UIA tree ke liye).
 - **Kyun zaroori:** UIA tree (chat panel ke text + button naam) aksar tab tak nahi khulta jab tak accessibility
-  support "on" na ho. Buddy isay khud nahi badalta.
-- **Kaise:**
-  1. `python main.py "vscode accessibility dikhao"` → diff dekho (file abhi badli nahi).
-  2. VS Code mein `settings.json` kholo (`Ctrl+Shift+P` → "Preferences: Open User Settings (JSON)") aur line daalo:
-     `"editor.accessibilitySupport": "on"` — ya VS Code ko `code --force-renderer-accessibility` se kholo.
-  3. VS Code band karke dobara kholo, Copilot Chat panel kholo.
-  4. `python main.py --probe --vscode-tree` — "chat panel ke naam tree mein dikh rahe hain: HAAN" aana chahiye.
-- **Verify:** `--probe --vscode-tree` ka output HAAN dikhaye (ya jo naam mile wo agent ko batao).
-- **Blocks:** 13.2 ka Copilot Chat wala live UIA demo (basic `screen_read` Chrome par chal gaya, magar
-  chat panel ke text/button names tab tak nahi milte jab tak accessibility "on" na ho), 13.3 ka live test,
-  13.6 fix loop ka real adapter.
-- **Status:** open
+  support "on" na ho.
+- **Kya hua:** user ke kehne par Buddy ne 2026-12-16 ko apply kiya — sirf ek key badli (JSONC-safe,
+  CRLF/indent preserve), byte-identical backup: `backups/20261216_165348_472300_settings.json`.
+  Verify: `python main.py --probe` → `accessibilitySupport: on — tree khula hai`.
+- **Baqi (user):** VS Code kholo → Copilot Chat panel kholo → `python main.py --probe --vscode-tree`
+  chalao; output mein "chat panel ke naam tree mein dikh rahe hain: HAAN" aaye to confirm.
+- **Status:** done (apply ho gaya; live tree check VS Code khulne par)
 
 ### T7 — Approval rules review + `approval_rules.json` banao (behtar)
 - **Kaam:** 13.3 ke baad `memory/approval_rules.example.json` ko padho, apne hisab se `memory/approval_rules.json`

@@ -51,6 +51,12 @@ DEFAULTS: dict[str, Any] = {
     "sensitive_windows": [],
     # Phase 13.2: button naam synonyms (allow/deny) ke upar apne naam add karo
     "ui_synonyms": {},
+    # Phase 13.3: Approval Guard
+    "legacy_allow": False,          # purana title-match + blind Enter allower (sirf auto_allow ke saath chalta hai)
+    "approval_rules_file": "memory/approval_rules.json",
+    "approval_rate_limit": 10,      # clicks per minute — zyada ho to guard auto-off + notify
+    "kill_switch_hotkey": "ctrl+alt+shift+x",
+    "approval_state_file": "memory/approval_state.json",
 }
 
 

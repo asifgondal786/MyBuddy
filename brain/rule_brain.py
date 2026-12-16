@@ -207,6 +207,27 @@ RULES: list[tuple[str, object]] = [
     (r"(?:vscode )?accessibility(?: support)?(?: (?:ka )?(?:diff|preview|dry[- ]?run|on|set))?"
      r"(?: dikhao| batao| karo| chahiye)?", _opt("vscode_accessibility_preview")),
 
+    # ---- Approval Guard (Phase 13.3) ---- (VS Code rules ke baad, screen se pehle)
+    (r"approvals? rules? example(?: dikhao| show karo| batao)?|approval rules? example",
+     lambda m, t: Action("approvals_rules_show", {"example": True})),
+    (r"(?:approvals?|approval guard) (?:ka )?(?:status|haal|hal)|approval guard (?:dikhao|batao)",
+     _opt("approvals_status")),
+    (r"approvals? rules?(?: dikhao| show karo| batao| show)?|approval rules",
+     _opt("approvals_rules_show")),
+    (r"(?:approvals?|approval guard) (?:ko )?(?:pause karo|pause kar do|band karo|band kar do|rok do|pause)",
+     lambda m, t: Action("approvals_pause", {"reason": "user"})),
+    (r"(?:approvals?|approval guard) (?:ko )?(?:resume karo|resume kar do|wapas chalu karo|chalu karo|on karo|resume)",
+     _opt("approvals_resume")),
+    (r"approvals? journal(?: dikhao| batao| show)?|approval journal(?: dikhao| batao)?",
+     _opt("approvals_journal")),
+    (r"approvals? test[:\s]+(?P<text>.+)",
+     lambda m, t: Action("approvals_test", {"text": _q(m.group("text"))})),
+    (r"(?:approval|allow|deny) rule hatao (?P<id>\S+)",
+     lambda m, t: Action("approvals_rule_remove", {"id": m.group("id")})),
+    (r"(?P<act>allow|deny) rule add karo (?P<id>\S+) (?P<cmd>.+)",
+     lambda m, t: Action("approvals_rule_add", {"id": m.group("id"), "action": m.group("act").lower(),
+                                                 "command": _q(m.group("cmd"))})),
+
     # ---- screen (Phase 13.2) ---- (files/search/start rules se pehle)
     (r"(?:screen|puri screen)(?: par| me(?:in)?)? (?:kya (?:hai|chal raha hai|dikha raha hai)|padho|parho|"
      r"read karo|text (?:padho|dikhao|batao|read karo))", _opt("screen_read")),

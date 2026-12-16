@@ -258,6 +258,40 @@ def doctor() -> int:
         _line(False, "probe", f"{type(e).__name__}: {e}")
         problems += 1
 
+    print("\nApprovals (Phase 13.3)")
+    try:
+        from core.approvals import status as _approvals_status
+
+        st = _approvals_status()
+        if st["auto_allow"]:
+            _line(False, "auto_allow (legacy)", "ON — purana blind Enter allower chalu hai (band karo)")
+            problems += 1
+        else:
+            _line(True, "auto_allow (legacy)", "off")
+        if st["legacy_allow"]:
+            _line(False, "legacy_allow", "ON — 13.3 guard ke saath purana allower bhi chalega (band karo)")
+            problems += 1
+        else:
+            _line(True, "legacy_allow", "off")
+        if st["rule_errors"]:
+            _line(False, "approval rules", f"{len(st['rule_errors'])} error: {st['rule_errors'][0]}")
+            problems += 1
+        elif st["lint"]:
+            _line(None, "approval rules", f"{st['rules_count']} loaded, {len(st['lint'])} warning: {st['lint'][0]}")
+        elif st["rules_count"]:
+            _line(True, "approval rules", f"{st['rules_count']} loaded ({st['rules_file']})")
+        else:
+            _line(True, "approval rules", "koi rules file nahi — default ask (koi auto-click nahi)")
+        if st["paused"]:
+            _line(None, "guard state", f"PAUSED: {st['paused_reason'] or 'haan'} — approvals_resume se chalu")
+        else:
+            _line(True, "guard state", "chal raha hai (default ask)")
+        _line(bool(st["kill_switch_hotkey"]), "kill switch hotkey",
+              st["kill_switch_hotkey"] or "set nahi (config: kill_switch_hotkey)")
+    except Exception as e:  # approvals toote to doctor na mare
+        _line(False, "approvals", f"{type(e).__name__}: {e}")
+        problems += 1
+
     print("\nVoice")
     if not _print_devices():
         problems += 1

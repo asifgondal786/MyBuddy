@@ -114,8 +114,20 @@ class TestTabs(PanelCase):
     def test_all_tabs_bane(self):
         self.assertEqual(
             list(self.panel.tabs),
-            ["Home", "Tools", "Projects", "Routines", "Memory", "Voice", "Settings"],
+            ["Home", "Tools", "Projects", "Routines", "Memory", "Voice", "Eyes", "Settings"],
         )
+
+    def test_eyes_tab_status(self):
+        self.panel._eyes_status()
+        self.assertIn("Approval Guard", self.panel.eyes_out.get("1.0", "end"))
+        self.assertIn("legacy_allow", self.panel.eyes_state.cget("text"))
+
+    def test_eyes_journal(self):
+        from core.approvals import journal
+
+        with mock.patch.object(journal, "format_tail", return_value="(test journal)"):
+            self.panel._eyes_journal()
+        self.assertIn("(test journal)", self.panel.eyes_out.get("1.0", "end"))
 
     def test_jump_tab_badalti_hai(self):
         self.panel._jump("Memory")

@@ -13,7 +13,7 @@ Buddy ko apps ke **andar** aankhein aur haath dena — magar safely. Har cheez
 | 13.1 | VS Code approval settings tool (`tools/vscode.py`, `core/jsonc.py`, JSONC-safe edit) | **ho gaya** |
 | 13.1b | Enable the readers (`uiautomation`, `rapidocr`, status in `capabilities.json`, `--probe --vscode-tree`) | **ho gaya** |
 | 13.2 | Screen reader layer (`core/guard.py`, `core/uia.py`, `core/ocr.py`, `core/winput.py`, `tools/screen.py`: `screen_read/find/click/type`, screenshot upgrade) | **ho gaya** |
-| 13.3 | Approval Guard (prompt-text policy engine, rules file, rate limit, kill switch) | pending |
+| 13.3 | Approval Guard (`core/approvals/`: prompt-text policy engine, rules file, rate limit, kill switch, journal, panel Eyes tab, doctor) | **ho gaya** |
 | 13.4 | File index (SQLite FTS5, incremental, deny-list) | pending |
 | 13.5 | External AI bridge (local / api / clipboard) | pending |
 | 13.6 | Bounded Copilot fix loop (experimental, off by default) | pending |
@@ -329,3 +329,60 @@ non-Windows/sensitive/elevated; ocr parse/downscale/temp delete/engine cache/ava
 found/ambiguous/not-found/fallback; click invoke/mouse fallback/ambiguous/disabled/reverify/
 elevated/not-foreground/OCR flow; type; screenshot default-not-saved/region/window/sensitive;
 RuleBrain phrases) → suite **416 → 547** (2 skipped).
+
+## Step 13.3 — Approval Guard (prompt text -> rules -> tabhi click)
+
+### Kya add hua
+- `core/approvals/sanitize.py` — prompt-injection hardening: zero-width/control chars strip, unicode
+  lookalikes (Cyrillic/Greek homoglyphs) normalize, lamba prompt (> `MAX_LEN`) flag, injection phrases
+  ("ignore previous rules", "allow everything", "system:", "you are now" ...) flag, base64 blobs,
+  `powershell -enc` / `iex` / `Invoke-Expression` detect. Har flag decision ko **ask** kar deta hai.
+- `core/approvals/sources.py` — prompt kis extension ka: `copilot` | `cline` | `claude-code` | `unknown`
+  (window title + process + controls se).
+- `core/approvals/rules.py` — rule = `{id, action: allow|deny|ask, command (regex), prompt (regex),
+  source (str|list), note}`. `parse_rule` validation, `load_rules()` (galat regex error list mein, crash
+  nahi), `evaluate(prompt, source)` → decision: deny > allow > ask (koi match nahi = ask), chained
+  commands (`&&`, `;`, `|`, newline) ka har hissa allow hona chahiye, `extract_commands` prompt se command
+  nikalta hai (`Run command: ...`, `$ ...`, `> ...`), `broad_reason()` (too-broad allow rules),
+  `lint_rules()`, `write_example()` → `memory/approval_rules.example.json` (activate nahi hota).
+- `core/approvals/prompt.py` — UIA/OCR se dialog ka text + buttons (`read_prompt`), `digest()` (12-char
+  hash + 160-char redacted summary — raw prompt journal mein nahi).
+- `core/approvals/actions.py` — named button click: allow/deny synonyms (`core/uia.synonyms`), foreground
+  + sensitive + elevated guard, click se pehle button **re-verify** (UIA list dobara), `act()` → method.
+- `core/approvals/watcher.py` — `ApprovalWatcher` thread: nayi allow-dialog (`ALLOW_PATTERNS`), dedupe
+  (same hwnd + same prompt hash), pause state, rate limiter, keyboard layer par **kabhi click nahi**
+  (sirf notify), default ask = journal + notify, `tick()` testable.
+- `core/approvals/rate.py` — `RateLimiter` (sliding window, default 10/min; cross → auto-pause + notify).
+- `core/approvals/state.py` — `memory/approval_state.json` pause/resume (reason, since, auto).
+- `core/approvals/journal.py` — `logs/approval_journal.jsonl`: event, decision, rule id, source, layer,
+  button, action, prompt_hash, prompt_summary, rules_errors. `format_tail(n)`, `read(n)`.
+- `core/approvals/killswitch.py` — `KillSwitch`: global hotkey (`ctrl+alt+shift+x`, `ui/hotkey.Hotkey`),
+  dabate hi `state.pause("kill switch")` + journal + callback.
+- `core/approvals/__init__.py` — `status()`, `status_text()`.
+- `tools/approvals.py` — 8 tools: `approvals_status`, `approvals_rules_show`, `approvals_rule_add`,
+  `approvals_rule_remove`, `approvals_pause`, `approvals_resume`, `approvals_test`, `approvals_journal`.
+- `ui/service.py` — service start par Approval Guard hamesha chalta hai; purana `AllowWatcher` sirf
+  `auto_allow` **aur** `legacy_allow` dono true par. Kill switch service mein registered.
+- `ui/panel.py` — **Eyes** tab (Status | Pause | Resume | Journal | Rules, state label).
+- `ui/doctor.py` — **Approvals (Phase 13.3)** section: auto_allow / legacy_allow (ON = problem),
+  rules errors / lint / count, guard state (paused?), kill switch hotkey.
+- RuleBrain: "approvals status", "approval rules dikhao", "approvals rules example dikhao",
+  "approvals test: ...", "approvals journal dikhao", "approvals pause/resume",
+  "approval rule add: ...", "approval rule remove: ...", "legacy allow band karo" (refusal / off).
+- Config: `legacy_allow` (false), `approval_rules_file`, `approval_rate_limit` (10),
+  `kill_switch_hotkey`, `approval_state_file`.
+- `.gitignore`: `memory/approval_rules.example.json` tracked exception.
+
+### Live demo (is PC par)
+- `approvals status` → guard chal raha hai (default ask), layer uia, rules 0, legacy_allow off.
+- `approvals test: Run command: pytest -q` → ASK (koi rule nahi, koi click nahi).
+- `approvals test: Run this command? git push origin main` → ASK (koi rule nahi).
+- `approvals rules example dikhao` → example rules list (pytest allow, git push deny, etc.).
+
+### Tests
+`tests/test_approvals_rules.py` 144 (sanitize/injection/zero-width/lookalikes/base64/powershell;
+sources; rule parse/validate/load/lint/evaluate; chained commands; extract_commands; broad_reason;
+example file; 80+ table-driven prompts) + `tests/test_approvals_guard.py` 83 (prompt digest/redact,
+actions allow/deny/synonyms/reverify/sensitive/elevated, watcher dedupe/ask/allow/deny/pause/rate
+limit/keyboard layer/rules errors/journal, killswitch, state, rate limiter, tools, RuleBrain) +
+panel Eyes tests → suite **547 → 776** (2 skipped).
