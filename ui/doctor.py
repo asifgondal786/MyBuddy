@@ -316,6 +316,23 @@ def doctor() -> int:
         _line(False, "index", f"{type(e).__name__}: {e}")
         problems += 1
 
+    print("\nBridge (Phase 13.5)")
+    try:
+        from core import bridge as _bridge
+
+        bst = _bridge.status()
+        _line(bool(bst["available"]), "bridge mode",
+              f"{bst['mode']} — {bst['reason']}")
+        _line(True, "bridge cap",
+              f"{bst['used_today']}/{bst['daily_cap']} today | max_chars {bst['max_chars']}")
+        if bst["mode"] == "api":
+            _line(bool(bst["key_present"]), "bridge key",
+                  f"env {bst['key_env']}: {'present' if bst['key_present'] else 'missing (inert)'} | "
+                  f"{bst['provider']} / {bst['model'] or '(model set nahi)'}")
+    except Exception as e:  # bridge toote to doctor na mare
+        _line(False, "bridge", f"{type(e).__name__}: {e}")
+        problems += 1
+
     print("\nVoice")
     if not _print_devices():
         problems += 1

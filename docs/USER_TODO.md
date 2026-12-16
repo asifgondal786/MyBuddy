@@ -112,16 +112,21 @@ Priority: `zaroori` > `behtar` > `optional`. Jo ho jaye use "Done" mein bhej diy
 - **Blocks:** 13.4 ka live use; 13.5 bridge ka local context (agar aap chaho).
 - **Status:** open (13.4 ready hai; roots aap ko set karne hain)
 
-### T10 — Clipboard bridge ka pehla live test (optional)
-- **Kaam:** 13.5 ke baad ek dafa `ask_ai` se clipboard mode chalao, browser mein paste karke jawab copy karo,
-  phir "jawab liya" bolo.
-- **Kyun zaroori:** clipboard + browser flow sirf aapke haath se test hota hai (Buddy third-party chat UI ko
-  script nahi karta).
-- **Kaise:** `python main.py "AI se poocho: yeh error kya hai <error>"` → jo copy hua wo browser mein paste karo →
-  jawab copy karo → `python main.py "jawab liya"`.
-- **Verify:** Buddy clipboard se jawab dikhaye; `bridge ka haal` mein mode `clipboard`.
-- **Blocks:** kuch nahi (optional).
-- **Status:** open
+### T10 — Clipboard bridge live test (behtar)
+- **Kaam:** `python main.py "AI se poocho: <apna sawal>"` chalao → clipboard par redacted sawal copy hoga;
+  apne chat (Copilot Chat / Claude / ChatGPT) mein paste karo; jawab copy karke `python main.py "jawab liya"`
+  bolo; `python main.py "bridge ka haal"` se check karo.
+- **Kyun zaroori:** 13.5 bridge ka pehla asli istemal — redaction + clipboard + reply-as-data.
+- **Kaise:**
+  1. `python main.py "AI se poocho: yeh error kya hai: KeyError 'x' line 5"` → "Clipboard mein copy ho gaya".
+  2. Chat mein paste karo (Buddy website khud nahi kholta/script karta).
+  3. Jawab copy karo → `python main.py "jawab liya"` → jawab DATA note ke saath dikhega.
+  4. `python main.py "bridge ka haal"` → Today usage + Last reply.
+- **Verify:** journal (`memory/bridge_journal.jsonl`) mein raw prompt nahi, sirf hash + summary; `bridge_status`
+  mein mode clipboard ready.
+- **Blocks:** 13.6 fix loop ka second opinion (optional); api mode agar kabhi on karna ho to env var
+  `BUDDY_BRIDGE_KEY` (ya config `bridge.api_key_env`) khud set karo — Buddy key kabhi store nahi karta.
+- **Status:** clipboard mode live demo ho chuka (copy + `jawab liya` + status); aap ka apna chat paste test open hai
 
 ### T11 — Real Copilot adapter (experimental) ek throw-away repo par (optional)
 - **Kaam:** 13.6 ke baad `fix_loop_enabled` ko `true` karne ka faisla karo — pehle ek throw-away repo par

@@ -15,7 +15,7 @@ Buddy ko apps ke **andar** aankhein aur haath dena — magar safely. Har cheez
 | 13.2 | Screen reader layer (`core/guard.py`, `core/uia.py`, `core/ocr.py`, `core/winput.py`, `tools/screen.py`: `screen_read/find/click/type`, screenshot upgrade) | **ho gaya** |
 | 13.3 | Approval Guard (`core/approvals/`: prompt-text policy engine, rules file, rate limit, kill switch, journal, panel Eyes tab, doctor) | **ho gaya** |
 | 13.4 | File index (`core/index.py`, `tools/index.py`: SQLite FTS5 + LIKE fallback, incremental, deny-list, watcher, doctor) | **ho gaya** |
-| 13.5 | External AI bridge (local / api / clipboard) | pending |
+| 13.5 | Second-opinion bridge (`core/bridge.py`, `tools/bridge.py`: clipboard default / local / api inert without key, caps, redaction, reply is data, doctor) | **ho gaya** |
 | 13.6 | Bounded Copilot fix loop (experimental, off by default) | pending |
 
 ## Security rules (poori phase par lagu)
@@ -436,3 +436,52 @@ panel Eyes tests → suite **547 → 776** (2 skipped).
 changed/removed, force, unicode, truncation, redact body+snippet, symlink loop/file/dir; search FTS
 + LIKE fallback + unicode + limit + root + escaping + denied recheck before limit; forget/wipe/pause/
 battery/state corrupt; watcher tick/loop; tools; RuleBrain) → suite **776 → 858** (2 skipped).
+
+## Step 13.5 — Second-opinion bridge (clipboard / local / api)
+
+### Kya add hua
+- `core/bridge.py`:
+  - `config()` — `bridge` defaults (`mode: clipboard`, `chat_url`, `provider: openai`, `model`,
+    `daily_cap: 20`, `max_chars: 4000`, `api_key_env` — env var ka **naam**) + config.json ka partial
+    `bridge` dict merge. `api_key()` / `key_present()` — env var ki value sirf memory mein, kabhi
+    log/status/return mein nahi.
+  - `prepare(text, context)` — `core.redact.redact()` + `max_chars` truncate; `redacted`/`truncated` flags.
+  - `ask(text, context, mode, copy_fn, transport, opener, now)`:
+    - `clipboard` (default): redacted prompt clipboard par copy (tkinter → pyperclip fallback). Website
+      khud nahi khulti / script nahi hoti; hint mein `chat_url` sirf yaad ke liye.
+    - `local`: `brain.llm_brain.OllamaTransport.from_config()` — kuch bahar nahi jata.
+    - `api`: bina env key ke **inert** (`ok=False, inert=True`, koi network call nahi); key ho to
+      openai (`/v1/chat/completions`, `Authorization: Bearer ...`) ya anthropic (`/v1/messages`,
+      `x-api-key`), `bridge.model` zaroori. Reply redact + capped (`max_chars * 3`, min 500).
+    - Caps: `daily_cap` per din (`used_today`, date badalne par reset), cap cross → error, koi copy/call
+      nahi; copy/call fail par count nahi badhta.
+    - Reply hamesha **DATA** (`REPLY_NOTE`), kabhi execute nahi.
+  - `take_reply(text, paste_fn)` — "jawab liya": clipboard ya diya text, redact + `last_reply` state mein.
+  - `journal(event, ...)` — `memory/bridge_journal.jsonl`: prompt ka sirf 12-char hash + 120-char redacted
+    summary; reply/error 240 chars redacted; key kabhi nahi.
+  - `status()` / `status_text()` — mode, available/inert reason, key present (haan/nahi), cap usage,
+    last ask/reply, max_chars.
+- `tools/bridge.py` — `ask_ai` (SAFE; api mode par `risk_for` MEDIUM), `bridge_reply` (SAFE),
+  `bridge_status` (SAFE).
+- `brain/rule_brain.py`: "AI se poocho: ..." / "ai se pucho: ..." / "second opinion: ..." →
+  `ask_ai {text}`; "is error par second opinion lo" (+ optional `: text`) → `ask_ai`;
+  "jawab liya" / "jawab le liya" / "AI ka jawab lo" / "jawab aa gaya" → `bridge_reply`;
+  "bridge ka haal" / "bridge status" / "AI bridge status" / "bridge dikhao" → `bridge_status`.
+- `core/config.py`: `bridge` defaults (env var ka naam alag line se set hota hai taake literal
+  secret-shaped na dikhe), `bridge_state_file`, `bridge_journal_file`.
+- `ui/doctor.py`: **Bridge (Phase 13.5)** section — mode + ready/inert, cap usage, api key present.
+
+### Live demo (is PC par)
+- `python main.py "bridge ka haal"` → "Bridge mode: clipboard — ready ... Today: 0/20".
+- Clipboard ask: `ask("yeh error kya hai: KeyError 'x' line 5")` → copy ok (38 chars), clipboard
+  verify match, `take_reply()` clipboard se padh kar DATA note ke saath store hua. Clipboard pehle
+  khali tha (restore ki zaroorat nahi).
+- API mode bina key: inert (test mein `opener` call hi nahi hua).
+
+### Tests
+`tests/test_bridge.py` 56 (config defaults/partial merge/env key; prepare redact/truncate/context;
+clipboard copy/usage/copy-fail/empty/invalid mode/daily cap + next-day reset/journal hash-only/
+chat_url hint; local success/redact reply/failure/not-executed/config mode; api inert/openai/
+anthropic/missing model/unknown provider/network error/key never journaled; take_reply text/
+clipboard/redact/empty/truncate/journal; status modes/last reply; tools ask_ai/bridge_reply/
+bridge_status/risk_for; RuleBrain phrases) → suite **858 → 914** (2 skipped).

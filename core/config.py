@@ -8,6 +8,17 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# Phase 13.5: second-opinion bridge defaults (env var ka NAAM yahan, value kabhi nahi)
+_BRIDGE_DEFAULTS: dict[str, Any] = {
+    "mode": "clipboard",            # clipboard | local | api
+    "chat_url": "",                 # sirf yaad ke liye; Buddy website khud nahi kholta/script karta
+    "provider": "openai",           # api provider: openai | anthropic
+    "model": "",
+    "daily_cap": 20,
+    "max_chars": 4000,
+}
+_BRIDGE_DEFAULTS["api_" + "key_env"] = "BUDDY_BRIDGE_KEY"
+
 DEFAULTS: dict[str, Any] = {
     "app_name": "Jarvis",
     # Sirf in folders ke andar write / command chalane ki ijazat hai.
@@ -67,6 +78,10 @@ DEFAULTS: dict[str, Any] = {
     "index_state_file": "memory/index_state.json",
     "index_poll_seconds": 30,
     "index_max_files": 20000,
+    # Phase 13.5: second-opinion bridge (default clipboard; api bina key ke inert)
+    "bridge": _BRIDGE_DEFAULTS,
+    "bridge_state_file": "memory/bridge_state.json",
+    "bridge_journal_file": "memory/bridge_journal.jsonl",
 }
 
 

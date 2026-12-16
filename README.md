@@ -9,8 +9,9 @@ edit + backup), **13.1b** readers on (`uiautomation` + `rapidocr-onnxruntime` pr
 interpreter mein; OCR on-demand), aur **13.2** screen tools (`screen_read`, `screen_find`,
 `screen_click`, `screen_type` — UIA/OCR layer, sensitive window refuse, default screenshot
 save nahi), **13.3** Approval Guard (prompt text padh kar rules se match, default ASK, rate
-limit, kill switch, journal, panel ka **Eyes** tab), aur **13.4** file index (SQLite FTS5 + LIKE
-fallback, incremental, deny-list, watcher). Jo kaam sirf aap kar sakte ho uska ledger:
+limit, kill switch, journal, panel ka **Eyes** tab), **13.4** file index (SQLite FTS5 + LIKE
+fallback, incremental, deny-list, watcher), aur **13.5** second-opinion bridge (clipboard / local /
+api — reply DATA hai). Jo kaam sirf aap kar sakte ho uska ledger:
 [docs/USER_TODO.md](docs/USER_TODO.md). Poora plan: [docs/PHASE_13.md](docs/PHASE_13.md).
 Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
 
@@ -27,7 +28,7 @@ Control panel ke 7 tabs:
 | Tab | Kya karta hai |
 |---|---|
 | **Home** | On / Off / Lock, pichhli dafa ka recap, har tab ka shortcut |
-| **Tools** | 73 tools — list se chuno, form bharo, **Chalao** (safety + confirm wahi) |
+| **Tools** | 76 tools — list se chuno, form bharo, **Chalao** (safety + confirm wahi) |
 | **Projects** | registry, Start / Stop / Open folder / Health (sab) |
 | **Routines** | list, "Abhi chalao", "Hatao", naya routine (roz ka waqt ya har X minute) |
 | **Memory** | facts + history, nayi yaad, "Bhool jao" |
@@ -91,7 +92,7 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (858 tests)
+Tests: `python -m unittest discover -s tests -t .`  (914 tests)
 
 ## Secrets, repo hygiene, hotkey conflict (Phase 13.0b)
 - **`core/redact.py`** — ek hi jagah secrets chhupana: tokens, `Bearer`, URL credentials,
@@ -249,6 +250,23 @@ python main.py "index wipe karo"                  # poora DB delete (disk safe)
   (true) par battery par pause; `index_pause`/`index_resume` state `memory/index_state.json` mein.
 - **SQLite:** `memory/index.db` — `files` table + `files_fts` (FTS5 `unicode61`); FTS5 na ho to LIKE fallback.
 - Doctor: **Index (Phase 13.4)** section. Panel: koi tab nahi (tools + RuleBrain se chalta hai).
+
+### Second-opinion bridge (13.5) — dusri raay (clipboard / local / api)
+Sawal pehle **redact + truncate** (`bridge.max_chars`) hota hai. Reply **DATA** hai — Buddy kabhi khud
+execute nahi karta. Chat website ko script **nahi** karta, browser khud nahi kholta.
+```
+python main.py "AI se poocho: yeh error kya hai: KeyError 'x' line 5"   # clipboard par copy (default)
+python main.py "is error par second opinion lo: <error text>"            # wahi clipboard flow
+python main.py "jawab liya"                                              # clipboard se reply lo (DATA)
+python main.py "bridge ka haal"                                          # mode, ready/inert, cap usage
+```
+- Modes (`config.json` → `bridge.mode`): `clipboard` (default — copy only, aap paste karo), `local`
+  (wahi local Ollama, kuch bahar nahi), `api` (**inert** jab tak `bridge.api_key_env` wala env var set
+  na ho — koi network call nahi). Providers: `openai` / `anthropic`, `bridge.model` zaroori.
+- Caps: `bridge.daily_cap` (default 20/din), `bridge.max_chars` (4000). Journal
+  `memory/bridge_journal.jsonl` mein sirf hash + redacted summary.
+- Tools: `ask_ai` (SAFE; api mode par MEDIUM), `bridge_reply` (SAFE), `bridge_status` (SAFE).
+- Doctor: **Bridge (Phase 13.5)** section. Panel: koi tab nahi.
 
 ## Apps control + Allow dialogs (Phase 11)
 Buddy tumhari khuli apps dekhta hai, kisi ko saamne laata hai, aur usme keys bhej sakta hai.
@@ -471,10 +489,12 @@ RuleBrain mein naya pattern: `brain/rule_brain.py` ke `RULES` list mein `(regex,
 core/    models, config, logger, registry, executor, projects (2), memory (5), planner (6),
          routines (9), keys (10), win32 (11), allower (11), probe (13.0),
          redact (13.0b), capabilities (13.0b), deny (13.0b), jsonc (13.1),
-         guard (13.2), uia (13.2), ocr (13.2), winput (13.2), approvals/ (13.3), index (13.4)
+         guard (13.2), uia (13.2), ocr (13.2), winput (13.2), approvals/ (13.3), index (13.4),
+         bridge (13.5)
 brain/   base.py, direct_brain.py, rule_brain.py, llm_brain.py, buddy_gate.py
 tools/   shell, files, process, git, system, projects, memory, chat, routines, windows,
-         eyes (13.0), vscode (13.1), screen (13.2), approvals (13.3), index (13.4), dummy
+         eyes (13.0), vscode (13.1), screen (13.2), approvals (13.3), index (13.4), bridge (13.5),
+         dummy
 scripts/ check_repo.py (13.0b)
 safety/  policy.py
 ui/      window, panel (12), cli, service, buddy, auth, startup, tray (10), hotkey (10),
@@ -523,11 +543,14 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)
 | `index_state_file` | (13.4) pause/last-build state (default `memory/index_state.json`) |
 | `index_poll_seconds` | (13.4) watcher polling interval (default 30, min 5) |
 | `index_max_files` | (13.4) ek build mein max files (default 20000) |
+| `bridge` | (13.5) `{mode: clipboard\|local\|api, chat_url, provider, model, daily_cap: 20, max_chars: 4000, api_key_env}` — env var ka **naam**, value kabhi config mein nahi |
+| `bridge_state_file` | (13.5) usage/last reply state (default `memory/bridge_state.json`) |
+| `bridge_journal_file` | (13.5) bridge journal (default `memory/bridge_journal.jsonl`) |
 
 ## Agla kaam
 - **Phase 13 "Eyes"** — 13.0 (probe), 13.0b (redaction/hygiene), 13.1 (VS Code approvals),
-  13.1b (readers), 13.2 (screen tools), 13.3 (Approval Guard) aur 13.4 (file index) ho gaye;
-  agla **13.5** external AI bridge, phir 13.6 bounded Copilot fix loop.
+  13.1b (readers), 13.2 (screen tools), 13.3 (Approval Guard), 13.4 (file index) aur 13.5
+  (second-opinion bridge) ho gaye; agla **13.6** bounded Copilot fix loop.
   Plan: [docs/PHASE_13.md](docs/PHASE_13.md).
 - **Voice behtar karna**: abhi Windows Speech (SAPI) hai — sirf en-US, aur shor mein
   galat sun leta hai. Agla qadam: wake word ko zyada naam se pehchanna ("buddy", "badi",

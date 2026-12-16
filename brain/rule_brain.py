@@ -228,6 +228,18 @@ RULES: list[tuple[str, object]] = [
      lambda m, t: Action("approvals_rule_add", {"id": m.group("id"), "action": m.group("act").lower(),
                                                  "command": _q(m.group("cmd"))})),
 
+    # ---- second-opinion bridge (Phase 13.5) ----
+    (r"(?:ai|kisi aur ai|doosre ai) se (?:poocho|pucho|pooch lo)(?:[:]\s*|\s+)(?P<text>.+)",
+     lambda m, t: Action("ask_ai", {"text": _q(m.group("text"))})),
+    (r"(?:second opinion|dusra opinion|dusri raay)(?: lo| do| le lo)?\s*[:]\s*(?P<text>.+)",
+     lambda m, t: Action("ask_ai", {"text": _q(m.group("text"))})),
+    (r"(?:is |yeh |ye )?(?:error|galti) (?:par|ka) (?:second opinion|dusra opinion)"
+     r"(?: lo| do| le lo)?(?:\s*[:]\s*(?P<text>.+))?",
+     lambda m, t: Action("ask_ai", {"text": _q(m.group("text") or "")})),
+    (r"(?:jawab le liya|jawab liya|ai ka jawab lo|jawab aa gaya)", _opt("bridge_reply")),
+    (r"(?:ai )?bridge (?:ka )?(?:haal|hal|status)(?: dikhao| batao)?|bridge dikhao",
+     _opt("bridge_status")),
+
     # ---- file index (Phase 13.4) ---- (screen/files/search se pehle)
     (r"(?:files? )?(?:index (?:banao|bana do|build karo|update karo|refresh karo|dobara banao|karo)|"
      r"index build(?: karo)?)", _opt("index_build")),
