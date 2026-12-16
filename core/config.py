@@ -92,6 +92,19 @@ DEFAULTS: dict[str, Any] = {
     "fixloop_journal_file": "memory/fixloop_journal.jsonl",
     # Phase 14.1: app profiles (apps.json) — sensitive app par koi action nahi
     "apps_file": "memory/apps.json",
+    # Phase 14.2: voice/mic tuning (wake aliases, thresholds, spoken confirm, push-to-talk)
+    "voice": {
+        "wake_aliases": ["buddy", "badi", "body", "buddi"],
+        "wake_threshold": 0.55,
+        "confirm_below_threshold": 0.35,
+        "spoken_confirm": False,
+        "push_to_talk": False,
+        "push_to_talk_hotkey": "ctrl+alt+space",
+        "stats_file": "memory/voice_stats.json",
+        "tuning_file": "memory/mic_tuning.json",
+        "phrase_log_size": 20,
+        "confirm_timeout": 8.0,
+    },
 }
 
 

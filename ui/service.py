@@ -50,6 +50,14 @@ class BuddyService:
         self._kill: KillSwitch | None = None
         self._index = None
         self._gen = 0
+        # Phase 14.2: wake matcher, voice stats, push-to-talk, spoken confirm
+        self._wake = None
+        self._stats = None
+        self._ptt = None
+        self._wake_text: str | None = None
+        self._pending_wake: dict | None = None
+        self._pending_q = ""
+        self._confirm_q: queue.Queue[str] = queue.Queue()
 
     def status(self) -> str:
         if not self.listening:
@@ -84,11 +92,61 @@ class BuddyService:
             ear.close()
             self._ear = None
             return err or "Mic start nahi hua"
+        self._setup_voice(ear)
         self._gen += 1
         gen = self._gen
         threading.Thread(target=self._mic, args=(gen, ear), daemon=True).start()
         self._modes.put("WAKE")
         return ""
+
+    def _setup_voice(self, ear: LocalEar) -> None:
+        """Phase 14.2: wake aliases engine ko do, matcher/stats banao, push-to-talk laga do."""
+        try:
+            from voice.wake import VoiceStats, WakeMatcher, voice_config
+
+            vc = voice_config()
+            self._wake = WakeMatcher(vc["wake_aliases"], vc["wake_threshold"], vc["confirm_below_threshold"])
+            self._stats = VoiceStats()
+            ear.set_aliases(vc["wake_aliases"])
+        except Exception as e:
+            self._routines.put(f"Voice tuning setup fail: {type(e).__name__}: {e}")
+        self._start_ptt()
+
+    def _start_ptt(self) -> None:
+        """Push-to-talk fallback: hotkey dabao -> wake word ke bagair agla phrase kaam."""
+        try:
+            from voice.wake import voice_config
+
+            vc = voice_config()
+            if not vc.get("push_to_talk") or not vc.get("push_to_talk_hotkey"):
+                return
+            from ui.hotkey import Hotkey
+
+            self._ptt = Hotkey(str(vc["push_to_talk_hotkey"]), on_press=self._ptt_done)
+            err = self._ptt.start()
+            if err:
+                self._ptt = None
+                self._routines.put(f"Push-to-talk hotkey nahi laga: {err}")
+        except Exception as e:
+            self._ptt = None
+            self._routines.put(f"Push-to-talk start nahi hua: {e}")
+
+    def _stop_ptt(self) -> None:
+        if self._ptt is not None:
+            try:
+                self._ptt.stop()
+            except Exception:
+                pass
+            self._ptt = None
+
+    def _ptt_done(self) -> None:
+        """Hotkey ke thread se — sirf flags/queues chhoo."""
+        if not self.listening:
+            return
+        self.gate.armed = True
+        self._pending_wake = None
+        self._modes.put("TASK")
+        self._inbox.put("Push-to-talk: kaam bolo.")
 
     def stop(self) -> None:
         self.listening = False
@@ -98,6 +156,9 @@ class BuddyService:
         self._stop_scheduler()
         self._stop_allower()
         self._stop_index()
+        self._stop_ptt()
+        self._pending_wake = None
+        self._pending_q = ""
         self._drain(self._modes)
         self._modes.put("QUIT")
         ear = self._ear
@@ -218,10 +279,17 @@ class BuddyService:
     def drain_mic(self) -> list[str]:
         return self._drain(self._inbox)
 
-    def handle_text(self, text: str, src: str = "kb", confirm=None) -> list[str]:
+    def handle_text(self, text: str, src: str = "kb", confirm=None, conf: float = -1.0) -> list[str]:
         if not self.listening:
             return ["Buddy off hai. On karo."]
-        turn = self.gate.feed(text)
+        gate_text = text
+        if src == "mic" and not self.gate.armed:
+            judged = self._judge_mic(text, conf)
+            if judged is not None:
+                return judged
+            gate_text = self._wake_text or text
+            self._wake_text = None
+        turn = self.gate.feed(gate_text)
         if turn.kind == "exit":
             self.stop()
             return ["Listening off."]
@@ -239,6 +307,70 @@ class BuddyService:
         lines = [self._dispatch(command, confirm, src)]
         lines.append("Standby. BUDDY kaho.")
         return lines
+
+    def _judge_mic(self, text: str, conf: float) -> list[str] | None:
+        """Wake matcher (aliases + threshold + 'did you mean?'). None = normal gate chalao."""
+        from voice.confirm import parse_yes_no
+        from voice.wake import WakeMatcher
+
+        matcher = self._wake or WakeMatcher.from_config()
+        stats = self._stats
+        if self._pending_wake:
+            alias = str(self._pending_wake.get("alias", ""))
+            self._pending_wake = None
+            verdict = parse_yes_no(text)
+            if verdict == "yes":
+                self.gate.armed = True
+                if stats:
+                    stats.record(text, conf, "wake", alias)
+                return ["Haan. Kaam bolo."]
+            if stats:
+                stats.record(text, conf, "ignored", "")
+            return ["Theek hai — cancel. Standby. BUDDY kaho."]
+        res = matcher.judge(text, conf)
+        if res.kind == "wake":
+            if stats:
+                stats.record(text, conf, "wake", res.alias)
+            self._wake_text = matcher.to_gate_text(res)
+            return None
+        if res.kind == "confirm":
+            self._pending_wake = {"alias": res.alias, "text": text}
+            if stats:
+                stats.record(text, conf, "confirm", res.alias)
+            return [res.message]
+        if stats:
+            stats.record(text, conf, "ignored", res.alias)
+        return []
+
+    def _voice_confirm(self, tool, args, risk) -> bool:
+        """Spoken confirm (Phase 14.2): 'haan' = allow; timeout/error/sensitive window = DENY."""
+        from voice.confirm import foreground_sensitive, parse_yes_no
+        from voice.local_ear import split_heard
+        from voice.wake import voice_config
+
+        vc = voice_config()
+        if foreground_sensitive():
+            return False  # sensitive window: kabhi nahi poochte
+        if not self.mic_ok or self._ear is None:
+            return False
+        self._pending_q = f"{tool.name} chalana hai. Haan ya nahi?"
+        self._drain(self._confirm_q)
+        self._modes.put("CONFIRM")
+        try:
+            payload = self._confirm_q.get(timeout=float(vc.get("confirm_timeout", 8.0)) + 4.0)
+        except queue.Empty:
+            payload = ""
+        self.poke_mode()
+        text, conf, allowed = "", -1.0, False
+        if payload and payload != "TIMEOUT" and not payload.startswith("ERR"):
+            conf, text = split_heard(payload) if payload.startswith("HEARD ") else (-1.0, payload)
+            allowed = parse_yes_no(text) == "yes"
+        if self._stats:
+            try:
+                self._stats.record(text or "(khamoshi)", conf, "confirm" if allowed else "ignored", "")
+            except Exception:
+                pass
+        return allowed
 
     def _dispatch(self, command: str, confirm, src: str = "kb") -> str:
         low = command.lower()
@@ -260,7 +392,16 @@ class BuddyService:
         if low.startswith("dryrun"):
             self.dry = low.endswith("on")
             return f"Dry-run {'ON' if self.dry else 'OFF'}"
-        return _result_text(run_once(command, dry_run=self.dry, confirm=confirm, source=src))
+        eff = confirm
+        if src == "mic" and confirm is not None:
+            try:
+                from voice.wake import voice_config
+
+                if voice_config().get("spoken_confirm"):
+                    eff = self._voice_confirm
+            except Exception:
+                pass
+        return _result_text(run_once(command, dry_run=self.dry, confirm=eff, source=src))
 
     def _mic(self, gen: int, ear: LocalEar) -> None:
         while gen == self._gen:
@@ -270,6 +411,21 @@ class BuddyService:
                 continue
             if mode == "QUIT" or gen != self._gen:
                 break
+            if mode == "CONFIRM":
+                q, self._pending_q = self._pending_q, ""
+                if q:
+                    try:
+                        ear.command("SAY " + q, timeout=15)
+                    except Exception:
+                        pass
+                try:
+                    from voice.wake import voice_config
+
+                    wait = int(float(voice_config().get("confirm_timeout", 8.0)) + 2)
+                except Exception:
+                    wait = 10
+                self._confirm_q.put(ear.command("TASK", timeout=wait))
+                continue
             msg = ear.command(mode)
             if gen == self._gen and self.listening:
                 self._inbox.put(msg)

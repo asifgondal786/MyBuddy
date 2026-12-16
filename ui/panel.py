@@ -609,8 +609,15 @@ class Panel(tk.Frame):
 
     def _mic_loop(self, ear) -> None:
         from voice.local_ear import split_heard
+        from voice.wake import VoiceStats, WakeMatcher, voice_config
 
         mode = "WAKE"
+        matcher = WakeMatcher.from_config()
+        stats = VoiceStats()
+        try:
+            ear.set_aliases(voice_config()["wake_aliases"])
+        except Exception:
+            pass
         while not self._mic_stop.is_set():
             payload = ear.command("WAKE" if mode == "WAKE" else "TASK", timeout=15)
             if self._mic_stop.is_set():
@@ -625,9 +632,15 @@ class Panel(tk.Frame):
                 continue
             conf_txt = f"  ({conf:.2f})" if conf >= 0 else ""
             if mode == "WAKE":
-                hit = any(w in text.lower() for w in ("buddy", "badi", "body"))
-                self.app._post(lambda t=text, c=conf_txt, h=hit: self._mic_line(
-                    f"[wake] suna: {t}{c}" + ("" if h else "   (wake word nahi)")))
+                res = matcher.judge(text, conf)
+                kind = "wake" if res.kind == "wake" else ("confirm" if res.kind == "confirm" else "ignored")
+                try:
+                    stats.record(text, conf, kind, res.alias)
+                except Exception:
+                    pass
+                hit = res.kind == "wake"
+                tail = "" if hit else ("   (" + res.message + ")" if res.kind == "confirm" else "   (wake word nahi)")
+                self.app._post(lambda t=text, c=conf_txt, x=tail: self._mic_line(f"[wake] suna: {t}{c}{x}"))
                 if hit:
                     mode = "TASK"
             else:

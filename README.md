@@ -94,7 +94,7 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (1180 tests — Phase 14.1 tak)
+Tests: `python -m unittest discover -s tests -t .`  (1276 tests — Phase 14.2 tak)
 
 ## Secrets, repo hygiene, hotkey conflict (Phase 13.0b)
 - **`core/redact.py`** — ek hi jagah secrets chhupana: tokens, `Bearer`, URL credentials,
@@ -318,6 +318,25 @@ Phase 14 ka poora record: [docs/PHASE_14.md](docs/PHASE_14.md). Step 14.0 mein:
   `vscode me type karo ...`; `vscode me Save par click karo`.
 - **Doctor:** naya **Apps (Phase 14.1)** section (profiles, sensitive count, path).
 - Is PC par: **125 profiles, 19 sensitive**; Notepad real open/focus/close test ho chuka.
+
+### Voice tuning + spoken confirm (Phase 14.2) — `voice/`
+- **`voice/wake.py`** — `WakeMatcher`: wake aliases (`buddy`, `badi`, `body`, `buddi`), exact + fuzzy
+  (rapidfuzz optional → difflib), lead words (`hey/ok/okay`), `judge(text, conf)` → `wake` / `confirm`
+  ("Shak: ... samjha jaye? Haan/nahi bolo.") / `ignore`; `VoiceStats` (`memory/voice_stats.json`,
+  redacted last 20 phrases + per-alias hits). Config: `voice` section (aliases, thresholds, confirm timeout).
+- **`voice/audio.py`** — mic level measure (winmm, no extra package): RMS/peak/dBFS, clipping detection,
+  meter line, ambient vs loud analysis → recommended threshold + advice (dheemi awaaz / shor / clipping).
+- **`voice/calibrate.py`** — `--mic --calibrate`: bol kar ambient + loud + 3× wake word; likhta hai sirf
+  proposal `memory/mic_tuning.json` + exact config lines (config khud **nahi** badalta).
+- **`voice/confirm.py`** — spoken confirm: sirf saaf "haan" = allow; "nahi", khamoshi (timeout), mic error,
+  kuch aur = **deny**; sensitive window par bol kar poochna hi nahi (deny).
+- **`--mic` extended** — 2 sec ambient/level meter, recommended threshold, clipping, aakhri 5 phrases,
+  aliases/thresholds, phir wake word loop (fuzzy + "did you mean" confirm).
+- **Push-to-talk fallback** — config `voice.push_to_talk: true` + `push_to_talk_hotkey` (default
+  `ctrl+alt+space`, is PC par free) → hotkey dabao, seedha kaam bolo (wake word nahi chahiye).
+- **Doctor:** **Voice (Phase 14.2)** section (aliases, thresholds, spoken confirm, push-to-talk, stats,
+  mic tuning proposal, devices, speech engine).
+- Is PC par real bol kar calibration aap ka kaam hai (T16); tests fake audio/ear se.
 
 ## Apps control + Allow dialogs (Phase 11)
 Buddy tumhari khuli apps dekhta hai, kisi ko saamne laata hai, aur usme keys bhej sakta hai.
@@ -605,6 +624,7 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)
 | `fixloop_state_file` | (13.6) state (default `memory/fixloop_state.json`) |
 | `fixloop_journal_file` | (13.6) journal (default `memory/fixloop_journal.jsonl`) |
 | `apps_file` | (14.1) app profiles JSON (default `memory/apps.json`; example `memory/apps.example.json`) |
+| `voice` | (14.2) `{wake_aliases: [buddy, badi, body, buddi], wake_threshold: 0.55, confirm_below_threshold: 0.35, spoken_confirm: false, push_to_talk: false, push_to_talk_hotkey: "ctrl+alt+space", confirm_timeout: 8.0, stats_file, tuning_file, phrase_log_size: 20}` |
 
 ## Final handover (Phase 13.7)
 

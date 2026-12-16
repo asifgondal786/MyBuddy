@@ -71,6 +71,27 @@ class LocalEar:
             self.close()
             return "ERR ear hung"
 
+    def say(self, text: str, timeout: float = 20.0) -> tuple[bool, str]:
+        """(ok, err) — local TTS se bolo (SAY command). Kuch nahi bolta agar text khali ho."""
+        clean = " ".join(str(text or "").split())
+        if not clean:
+            return True, ""
+        res = self.command("SAY " + clean, timeout=timeout)
+        if res == "OK":
+            return True, ""
+        return False, res.removeprefix("ERR ").strip() or "bol nahi saka"
+
+    def set_aliases(self, aliases: list[str]) -> tuple[bool, str]:
+        """Wake-word grammar mein aliases daalo (ALIASES a|b|c)."""
+        clean = [" ".join(str(a).replace("|", " ").split()) for a in aliases or []]
+        clean = [a for a in clean if a]
+        if not clean:
+            return False, "aliases khali"
+        res = self.command("ALIASES " + "|".join(clean), timeout=10)
+        if res == "OK":
+            return True, ""
+        return False, res.removeprefix("ERR ").strip() or "aliases set nahi hue"
+
     def close(self) -> None:
         proc = self.proc
         self.proc = None

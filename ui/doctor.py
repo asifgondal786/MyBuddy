@@ -67,13 +67,48 @@ def _print_devices() -> bool:
 
 
 # ---------- mic test ----------
-def mic_test() -> int:
+def _measure_audio(seconds: float) -> dict:
+    """voice.audio.measure ka safe wrapper — error par saaf line, kabhi crash nahi."""
+    from voice import audio
+
+    try:
+        res = audio.measure(seconds)
+    except Exception as e:
+        return {"ok": False, "error": f"{type(e).__name__}: {e}", "stats": None}
+    if not res.get("ok"):
+        print(f"  [!] level meter: {res.get('error')}")
+    return res
+
+
+def _print_level_check() -> None:
+    from voice import audio
+
+    res = _measure_audio(2.0)
+    if not res.get("ok"):
+        print("  [!] ambient noise check skip — mic level nahi mila (mic phir bhi kaam kar sakta hai).")
+        return
+    st = res["stats"]
+    an = audio.analyze([{"dbfs": st["dbfs"], "clip_ratio": st["clip_ratio"], "samples": st["samples"]}])
+    clip = "  [CLIPPING]" if an["clipping"] else ""
+    print(f"  [ok] ambient noise: {an['ambient_db']} dBFS  {audio.meter_line(an['ambient_db'])}{clip}")
+    print(f"  [ok] recommended wake_threshold: {an['recommended_threshold']}"
+          f"  (confirm_below {an['recommended_confirm']})")
+    for line in an["advice"]:
+        print(f"       [!] {line}")
+
+
+def mic_test(calibrate: bool = False) -> int:
+    from voice.confirm import parse_yes_no
     from voice.local_ear import LocalEar, split_heard
+    from voice.wake import VoiceStats, WakeMatcher, voice_config
 
     print("Buddy — mic test (sab kuch isi PC pe, cloud nahi)\n")
     if not _print_devices():
         return 1
 
+    vc = voice_config()
+    matcher = WakeMatcher.from_config()
+    stats = VoiceStats()
     ear = LocalEar()
     ok, err = ear.start()
     if not ok:
@@ -81,12 +116,37 @@ def mic_test() -> int:
         print("      Windows Settings > Time & language > Speech > Speech language")
         print("      (English) install karo, phir dobara chalao.")
         return 1
+    ear.set_aliases(vc["wake_aliases"])
     print(f"  [ok] Speech engine: {_engine_info(ear) or 'chal raha hai'}")
-    print("\n  Ab bolo. Pehle 'buddy', phir jo kaam bolo (jaise 'projects dikhao').")
+
+    if calibrate:
+        from voice.calibrate import record_to_stats, run_calibration
+
+        try:
+            run_calibration(ear, _measure_audio, say=print,
+                            record=lambda t, c, k, a: record_to_stats(t, c, k, a, stats))
+            return 0
+        except KeyboardInterrupt:
+            print("\n  Calibration cancel (kuch config mein apply nahi hua).")
+            return 1
+        finally:
+            ear.close()
+
+    _print_level_check()
+    recent = stats.recent(5)
+    if recent:
+        print("\n  Pichhli awaazein (aakhri 5):")
+        for r in recent:
+            alias = f"  alias={r['alias']}" if r.get("alias") else ""
+            print(f"    [{r.get('kind', '?'):<7}] {r.get('text', '')!r}  (conf {r.get('conf', -1)}){alias}")
+    print(f"\n  Wake aliases: {', '.join(vc['wake_aliases'])} | wake_threshold {vc['wake_threshold']} | "
+          f"confirm_below {vc['confirm_below_threshold']}")
+    print("  Ab bolo. Pehle wake word ('buddy'), phir jo kaam bolo (jaise 'projects dikhao').")
     print("  Band karna ho to Ctrl+C.\n")
 
     mode = "WAKE"
     heard = 0
+    pending = ""
     try:
         while True:
             label = "wake" if mode == "WAKE" else "kaam"
@@ -109,14 +169,25 @@ def mic_test() -> int:
             print(f"  [{label}] suna: \"{text}\"{conf_txt}")
 
             if mode == "WAKE":
-                low = text.lower()
-                if "buddy" in low or "badi" in low or "body" in low:
-                    print("  [wake] theek hai — ab kaam bolo (jaise 'projects dikhao')")
+                if pending and parse_yes_no(text) == "yes":
+                    print(f"  [wake] haan — \"{pending}\" samjha. Ab kaam bolo (jaise 'projects dikhao')")
+                    pending, mode = "", "TASK"
+                    continue
+                pending = ""
+                res = matcher.judge(text, conf)
+                kind = "wake" if res.kind == "wake" else ("confirm" if res.kind == "confirm" else "ignored")
+                stats.record(text, conf, kind, res.alias)
+                if res.kind == "wake":
+                    print(f"  [wake] theek hai ({res.alias}) — ab kaam bolo (jaise 'projects dikhao')")
                     mode = "TASK"
+                elif res.kind == "confirm":
+                    print(f"          {res.message}")
+                    pending = res.alias
                 else:
                     print("          wake word nahi mila — 'buddy' kehna hai.")
                 continue
 
+            stats.record(text, conf, "task", "")
             _preview(text)
             mode = "WAKE"
     except KeyboardInterrupt:
@@ -211,6 +282,41 @@ def apps_section() -> list[tuple[bool | None, str, str]]:
         return [(None, "apps", "koi app profile nahi — 'apps scan karo' se banao (apps.json)")]
     sens = sum(1 for p in profs.values() if p.sensitive)
     return [(True, "apps", f"{len(profs)} profiles, {sens} sensitive — {store.path}")]
+
+
+def voice_section() -> list[tuple[bool | None, str, str]]:
+    """Voice (Phase 14.2): wake aliases, thresholds, spoken confirm, push-to-talk, stats, tuning."""
+    from voice.calibrate import tuning_path
+    from voice.wake import VoiceStats, voice_config
+
+    vc = voice_config()
+    rows: list[tuple[bool | None, str, str]] = []
+    rows.append((True, "wake aliases", ", ".join(vc["wake_aliases"]) +
+                 f" | threshold {vc['wake_threshold']} | confirm_below {vc['confirm_below_threshold']}"))
+    rows.append((True, "spoken confirm",
+                 f"on — timeout {vc['confirm_timeout']}s = deny, sensitive window = deny"
+                 if vc["spoken_confirm"] else "off — bol kar haan/nahi nahi poochta (config voice.spoken_confirm)"))
+    rows.append((True, "push to talk",
+                 f"on ({vc['push_to_talk_hotkey']}) — wake word ke bagair bolo"
+                 if vc["push_to_talk"] else "off — wake word use karo (fallback: config voice.push_to_talk)"))
+    try:
+        st = VoiceStats()
+        tot = st.totals()
+        hits = st.hits()
+        if tot["heard"]:
+            top = ", ".join(f"{k} {v}" for k, v in sorted(hits.items(), key=lambda x: -x[1])[:4]) or "koi wake nahi"
+            rows.append((True, "voice stats", f"{tot['heard']} heard, {tot['wake']} wake, "
+                                              f"{tot['confirm']} shak — hits: {top}"))
+        else:
+            rows.append((True, "voice stats", "abhi koi phrase nahi (memory/voice_stats.json)"))
+    except Exception as e:
+        rows.append((None, "voice stats", f"{type(e).__name__}: {e}"))
+    tp = tuning_path()
+    if tp.exists():
+        rows.append((None, "mic tuning", f"proposal maujood — {tp} (config mein apply nahi hua)"))
+    else:
+        rows.append((None, "mic tuning", "koi proposal nahi — `--mic --calibrate` se banao"))
+    return rows
 
 
 def todo_section() -> tuple[bool | None, str, str, list[str]]:
@@ -435,7 +541,12 @@ def doctor() -> int:
         _line(False, "fix loop", f"{type(e).__name__}: {e}")
         problems += 1
 
-    print("\nVoice")
+    print("\nVoice (Phase 14.2)")
+    try:
+        for ok, label, detail in voice_section():
+            _line(ok, label, detail)
+    except Exception as e:  # voice config toote to doctor na mare
+        _line(False, "voice", f"{type(e).__name__}: {e}")
     if not _print_devices():
         problems += 1
     from voice.local_ear import LocalEar

@@ -361,7 +361,7 @@ class BuddyApp:
         if not text:
             return
         self._write("Suna: " + text + (f"   [shak {conf:.2f}]" if 0 <= conf < 0.5 else ""))
-        for line in self.service.handle_text(text, src="mic", confirm=self._confirm):
+        for line in self.service.handle_text(text, src="mic", confirm=self._confirm, conf=conf):
             self._write(line)
         self.service.poke_mode()
         self._refresh_status()

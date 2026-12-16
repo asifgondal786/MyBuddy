@@ -11,6 +11,7 @@ from core.memory import safe_memory
 from core.routines import Scheduler
 from ui.cli import HELP, run_once, show
 from voice.local_ear import LocalEar, split_heard
+from voice.wake import VoiceStats, WakeMatcher, voice_config
 
 
 def _tool_command(command: str) -> str:
@@ -54,6 +55,10 @@ def session() -> None:
     stop = threading.Event()
     ear = LocalEar()
     voice_ok, voice_err = ear.start()
+    matcher = WakeMatcher.from_config()
+    stats = VoiceStats()
+    if voice_ok:
+        ear.set_aliases(voice_config()["wake_aliases"])
 
     print("Buddy is local PC pe standby hai. Cloud use nahi hota.")
     print("Active tab hota hai jab tum BUDDY kehte ho, phir jo kaam doge wo karta hai.")
@@ -124,6 +129,21 @@ def session() -> None:
                     continue
                 conf, text = split_heard(payload)
                 print(f"  (suna) {text}" + (f"   [shak {conf:.2f}]" if 0 <= conf < 0.5 else ""))
+                if not gate.armed:
+                    res = matcher.judge(text, conf)
+                    kind = "wake" if res.kind == "wake" else ("confirm" if res.kind == "confirm" else "ignored")
+                    try:
+                        stats.record(text, conf, kind, res.alias)
+                    except Exception:
+                        pass
+                    if res.kind == "wake":
+                        text = matcher.to_gate_text(res)
+                    else:
+                        if res.kind == "confirm":
+                            print(f"  {res.message}")
+                        if voice_ok:
+                            modes.put("WAKE")
+                        continue
             else:
                 text = payload
 

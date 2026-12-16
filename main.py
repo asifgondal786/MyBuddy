@@ -6,7 +6,8 @@ Desktop se kholna ho to "Buddy.bat" par double-click karo.
 
   python main.py                      -> control panel (password, On/Off, tray, hotkey)
   python main.py --console            -> terminal standby (mic + type)
-  python main.py --mic                -> mic test: bolo, jo samjha wo dikhata hai
+  python main.py --mic                -> mic test: level meter + bolo, jo samjha wo dikhata hai
+  python main.py --mic --calibrate    -> bol kar calibration; proposal memory/mic_tuning.json (config khud nahi badalta)
   python main.py --doctor             -> poora setup check (mic, brain, tray, memory)
   python main.py --probe              -> Eyes probe: UIA / OCR / keyboard layer kaun chalti hai
   python main.py --probe --vscode-tree-> probe + VS Code ke UIA tree mein chat panel ke naam dikhte hain?
@@ -103,12 +104,12 @@ def main(argv: list[str]) -> int:
     if argv == ["--cli"]:
         repl()
         return 0
-    if argv == ["--mic"]:
+    if argv and argv[0] == "--mic":
         from ui.doctor import mic_test
 
         setup_logging()
         registry.discover()
-        return mic_test()
+        return mic_test(calibrate="--calibrate" in argv[1:])
     if argv == ["--doctor"]:
         from ui.doctor import doctor
 

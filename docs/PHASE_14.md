@@ -10,7 +10,7 @@ sirf user kar sakta hai wo `docs/USER_TODO.md` (T1–T17) mein.
 |---|---|---|
 | 14.0 | Audit + housekeeping: hotkey fix (T2), `index_roots` + `index_build` (T9), ask/deny-only `approval_rules.json` (T7), `core/ledger.py`, doctor "Ab kya karna baqi hai" + Ollama message | **ho gaya** |
 | 14.1 | App profiles (`apps.json`, `core/apps.py`, `core/app_scan.py`, `tools/apps.py`, RuleBrain routing, doctor Apps section) | **ho gaya** |
-| 14.2 | Voice/mic tuning (`voice/`): wake aliases, fuzzy, threshold, calibration (`--mic --calibrate`), spoken confirm, push-to-talk | pending |
+| 14.2 | Voice/mic tuning (`voice/`): wake aliases, fuzzy, threshold, calibration (`--mic --calibrate`), spoken confirm, push-to-talk | **ho gaya** |
 | 14.3 | Browser control (`core/browser/`, `tools/browser.py`) via Playwright optional (installed Chrome/Edge channel), dedicated profile, deny-list, fake backend tests | pending |
 | 14.4 | VS Code companion extension (`vscode_companion/`) + `core/vscode_bridge.py` + `vscode_status/diagnostics/active_file` | pending |
 | 14.5 | Daily-driver extras: morning brief, error explainer, dev env doctor, scheduler/watcher, panel polish, session replay/undo | pending |
@@ -133,3 +133,69 @@ Suite: **1180 OK (2 skipped)** (1074 → 1180, +106). Doctor: naya **Apps (Phase
 
 **Ledger:** T17 update — 125 profiles saved (19 sensitive auto-marked); user review + apni sensitive apps
 mark karna baqi.
+
+---
+
+## Step 14.2 — Voice / mic tuning + spoken confirm
+
+**Naye modules (`voice/`):**
+- **`voice/wake.py`** — `voice_config()` (config `voice` section + defaults, thresholds clamp 0.05–0.99,
+  `confirm_below <= wake_threshold`), `normalize()`, `WakeMatcher` (`match(text) -> (alias, score, rest)`:
+  exact token pos 0 ya lead word `hey/ok/okay/oye` ke baad, warna fuzzy `ratio >= 0.75` via
+  `core.apps.ratio` — rapidfuzz optional, difflib fallback; `judge(text, conf)` → `wake` (conf ≥ threshold)
+  / `confirm` (≥ confirm_below: "Shak: ... samjha jaye? Haan/nahi bolo.") / `ignore`; `to_gate_text()` →
+  "buddy <rest>" taake `BuddyGate` waisa hi chale). `VoiceStats` (`memory/voice_stats.json`): totals
+  (heard/wake/confirm/ignored), per-alias hits, redacted last N phrases (default 20).
+- **`voice/audio.py`** — winmm waveIn capture (ctypes, koi package nahi): `pcm_stats` (rms, peak, dbfs,
+  clip_ratio, clipped), `meter_line`, `analyze(frames)` (ambient = min dBFS, peak = max, clipping,
+  recommended_threshold: shor > -30 dBFS → 0.75, halka shor > -40 → 0.65, warna 0.55 + advice),
+  `measure(seconds, capture=...)`, `live_meter(...)`. Mic na ho to saaf error ("mic capture nahi hua ...").
+- **`voice/calibrate.py`** — `run_calibration`: 2s ambient → 2s loud (meter + `[CLIPPING]` + advice) →
+  3× wake word (`WAKE` command, TIMEOUT/ERR handle) → `build_proposal` (hits, suggested aliases,
+  `wake_threshold` sirf successful wake hits ki min conf se — noisy room mein noise protection barqarar,
+  quiet room mein observed conf ke hisab se, clamp 0.30–0.80; `confirm_below_threshold = thr - 0.2`;
+  `spoken_confirm: true`). Sirf proposal likhta hai: `memory/mic_tuning.json` + exact config lines
+  ("config.json mein KHUD apply nahi hua — aap copy karo"). Config kabhi khud nahi badalta.
+- **`voice/confirm.py`** — `parse_yes_no`: sirf saaf "haan" family = yes; "nahi"/"band karo"/"mat karo"/
+  "ruko"/"cancel"... = no; baqi (mixed, 4+ words, kuch aur) = "". `confirm_by_voice(ask, listen, timeout)`
+  → timeout/mic error/unknown-only = **(False, ...)** — kabhi default allow nahi.
+  `foreground_sensitive()` + `spoken_confirm_allowed()`: sensitive window par bol kar confirm = deny.
+- **`voice/ear.ps1` + `voice/local_ear.py`** — naye commands: `SAY <text>` (TTS, "OK"/"ERR"),
+  `ALIASES a|b|c` (wake grammar rebuild + reload), `INFO/WAKE/TASK/QUIT` waisay.
+
+**Integration:**
+- `ui/service.py`: `_setup_voice` (matcher + stats + `set_aliases`; `push_to_talk` on ho to PTT hotkey),
+  `_judge_mic` (wake → gate text; confirm → pending alias, agla "haan" = armed, "nahi" = cancel;
+  ignored), `_voice_confirm` (mic src + `spoken_confirm` on + confirm-wala tool: `CONFIRM` mode →
+  `_mic` thread `SAY` poochta hai, `TASK` sunta hai → payload queue; stale payload drain; timeout = deny),
+  `_dispatch` sirf mic source par `_voice_confirm` lagata hai (keyboard confirm waisa hi).
+- `ui/panel.py` (Voice tab mic test) + `ui/buddy.py` (console) — wahi WakeMatcher + stats + aliases.
+- `ui/doctor.py` — **Voice (Phase 14.2)** section: wake aliases + thresholds, spoken confirm, push-to-talk,
+  voice stats, mic tuning proposal (maujood/nahi), devices, speech engine. `--mic` ab level meter +
+  recommended threshold + aakhri phrases dikhata hai; `--mic --calibrate` calibration chalata hai.
+- `main.py` — `--mic --calibrate` support.
+- Config defaults: `voice` section (`wake_aliases`, `wake_threshold`, `confirm_below_threshold`,
+  `spoken_confirm` false, `push_to_talk` false, `push_to_talk_hotkey` "ctrl+alt+space", `confirm_timeout`
+  8.0, `stats_file`, `tuning_file`, `phrase_log_size` 20).
+
+**Safety:** spoken confirm timeout/error/unknown = deny; sensitive window = deny (poochte hi nahi);
+wake "confirm" par bina "haan" kuch execute nahi; stats mein secrets redact; calibration config silently
+nahi badalti; push-to-talk default off; PTT hotkey `ctrl+alt+space` `--hotkey-check` se free paya gaya.
+
+**Demo (fake ear/measure, `py -3.11`):** `badi projects dikhao` 0.91 → wake (gate "buddy projects dikhao");
+`bodi apps list` 0.70 → fuzzy wake (alias badi); `badi` 0.42 → confirm "samjha jaye?"; `buddy` 0.20 → ignore;
+`kuch aur hi baat` 0.95 → ignore. Stats: heard 6, wake 3, confirm 1, ignored 2; hits badi 2, buddy 1.
+Confirm: haan → allow; nahi → deny; "kya?" phir "haan karo" → allow; timeout → deny; mic error → deny;
+sensitive window ("Login - Bank") → deny. Calibration: ambient/loud meter, 3 wake words → proposal
+aliases [buddy, badi, body], wake_threshold 0.55, confirm_below 0.35, `spoken_confirm: true`; config
+unchanged: true. Real bol kar calibration = T16 (user).
+
+**Tests:** `tests/test_voice.py` **96 tests** (config/clamp, wake match exact/alias/lead/fuzzy/no-match,
+judge thresholds/boundaries/custom, gate compat, stats record/redact/trim/corrupt/reset, audio pcm/analyze/
+measure/live_meter with fake capture, parse_yes_no yes/no/unknown/mixed/punctuation, spoken confirm
+yes/no/timeout/error/unknown-then-yes/raises/sensitive, calibrate threshold cases/build_proposal/run flow/
+timeout/error/measure-fail/clipping, doctor voice section, ear SAY/ALIASES commands, service `_judge_mic`/
+handle_text/`_voice_confirm` (incl. stale payload drain)/`_dispatch` routing).
+Suite: **1276 OK (2 skipped)** (1180 → 1276, +96). Doctor: **Voice (Phase 14.2)** section live.
+
+**Ledger:** T16 status update — calibration mode + tuning file ready; bol kar calibration user ka kaam.

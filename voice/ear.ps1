@@ -7,6 +7,15 @@ function Emit([string]$Message) {
     [Console]::Out.Flush()
 }
 
+function New-WakeGrammar([string[]]$Names) {
+    $choices = New-Object System.Speech.Recognition.Choices
+    foreach ($n in $Names) {
+        if ($n -and $n.Trim() -ne "") { [void]$choices.Add($n.Trim()) }
+    }
+    return New-Object System.Speech.Recognition.Grammar(
+        (New-Object System.Speech.Recognition.GrammarBuilder($choices)))
+}
+
 try {
     Add-Type -AssemblyName System.Speech
     $info = [System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers() |
@@ -24,12 +33,8 @@ try {
     $engine.EndSilenceTimeout = [TimeSpan]::FromMilliseconds(700)
     $engine.EndSilenceTimeoutAmbiguous = [TimeSpan]::FromMilliseconds(1100)
 
-    $choices = New-Object System.Speech.Recognition.Choices
-    [void]$choices.Add("buddy")
-    [void]$choices.Add("hey buddy")
-    [void]$choices.Add("ok buddy")
-    $wake = New-Object System.Speech.Recognition.Grammar(
-        (New-Object System.Speech.Recognition.GrammarBuilder($choices)))
+    $wakeNames = @("buddy", "hey buddy", "ok buddy")
+    $wake = New-WakeGrammar $wakeNames
     $dict = New-Object System.Speech.Recognition.DictationGrammar
     $dict.Enabled = $false
     $engine.LoadGrammar($wake)
@@ -40,10 +45,45 @@ try {
         $line = [Console]::In.ReadLine()
         if ($null -eq $line) { break }
         $line = $line.Trim()
-        if ($line -eq "" ) { continue }
+        if ($line -eq "") { continue }
         if ($line -eq "QUIT") { break }
         if ($line -eq "INFO") {
             Emit ("INFO " + $info.Culture.Name + "|" + $info.Name)
+            continue
+        }
+        if ($line -like "SAY *") {
+            $text = $line.Substring(4).Trim()
+            try {
+                $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer
+                $synth.Speak($text)
+                $synth.Dispose()
+                Emit "OK"
+            } catch {
+                Emit ("ERR " + $_.Exception.Message)
+            }
+            continue
+        }
+        if ($line -like "ALIASES *") {
+            $parts = @()
+            foreach ($p in $line.Substring(8).Split("|")) {
+                $t = $p.Trim()
+                if ($t -ne "") { $parts += $t }
+            }
+            if ($parts.Count -eq 0) { Emit "ERR aliases khali"; continue }
+            try {
+                $first = $parts[0]
+                $names = @($first, ("hey " + $first), ("ok " + $first)) + $parts
+                $names = @($names | Select-Object -Unique)
+                $engine.UnloadAllGrammars()
+                $wake = New-WakeGrammar ([string[]]$names)
+                $dict = New-Object System.Speech.Recognition.DictationGrammar
+                $dict.Enabled = $false
+                $engine.LoadGrammar($wake)
+                $engine.LoadGrammar($dict)
+                Emit "OK"
+            } catch {
+                Emit ("ERR " + $_.Exception.Message)
+            }
             continue
         }
         if ($line -eq "WAKE") {

@@ -226,3 +226,19 @@ Kuch bhi ghalat lage to: `approvals pause` / `index pause` / `fix loop rok do` /
   `vscod kholo`). Sensitive app (cmd, registry, task manager, terminal...) par Buddy kuch nahi karega.
 - Naya profile: `app add karo <id> <exe path>`; hatana ho to `app hatao <id>`. File: `memory/apps.json`.
 - Doctor ke **Apps (Phase 14.1)** section mein count + sensitive count dikhta hai.
+
+## 10) Phase 14.2 — voice tuning + bol kar confirm
+
+- **Wake aliases:** `buddy`, `badi`, `body`, `buddi` — "badi projects dikhao" ya typo "bodi ..." bhi chalega.
+- **Shak wala confirm:** confidence threshold se neeche ho to Buddy poochta hai "samjha jaye? Haan/nahi bolo".
+  "haan" → armed; "nahi" → cancel. Bilkul dheemi awaaz ignore ho jati hai.
+- **`--mic`:** 2 sec ka level meter + ambient noise + clipping + recommended threshold + aakhri 5 phrases.
+- **`--mic --calibrate`:** bol kar calibration (chup → zor se → 3× "buddy"). Sirf proposal banta hai:
+  `memory/mic_tuning.json` + exact config lines — config khud nahi badalta, aap copy karte ho (T16).
+- **Bol kar confirm (`voice.spoken_confirm: true`):** dangerous tool mic se aaye to Buddy bol kar poochta
+  hai "Haan ya nahi?". Sirf saaf "haan" = haan; khamoshi (timeout), mic error, ya kuch aur = **mana**.
+  Sensitive window (bank/login/password...) par bol kar poochna hi nahi — seedha mana.
+- **Push-to-talk fallback:** `voice.push_to_talk: true` + `push_to_talk_hotkey` (default `ctrl+alt+space`)
+  → hotkey dabao, seedha kaam bolo, wake word ki zaroorat nahi.
+- **Stats:** `memory/voice_stats.json` — kitni baar suna, wake, shak; kaunsa alias kitni baar chala;
+  aakhri 20 phrases (secrets redacted). Doctor ke **Voice (Phase 14.2)** section mein sab dikhta hai.
