@@ -228,6 +228,18 @@ RULES: list[tuple[str, object]] = [
      lambda m, t: Action("approvals_rule_add", {"id": m.group("id"), "action": m.group("act").lower(),
                                                  "command": _q(m.group("cmd"))})),
 
+    # ---- bounded fix loop (Phase 13.6) ---- (experimental, default OFF)
+    (r"(?:fix loop|fixloop) (?:rok do|roko|stop karo|stop|band karo|band)",
+     _opt("fix_loop_stop")),
+    (r"(?:fix loop|fixloop) (?:undo karo|undo|wapas karo|rollback|wapas lao)",
+     _opt("fix_loop_undo")),
+    (r"(?:fix loop|fixloop) (?:ka )?(?:status|haal|hal)|fix loop dikhao",
+     _opt("fix_loop_status")),
+    (r"(?P<project>[\w.-]+) ke tests theek karo",
+     lambda m, t: Action("fix_loop", {"project": m.group("project")})),
+    (r"(?:tests theek karo|fix loop chalao)(?: (?P<project>.+))?",
+     lambda m, t: Action("fix_loop", {"project": _q(m.group("project") or "")})),
+
     # ---- second-opinion bridge (Phase 13.5) ----
     (r"(?:ai|kisi aur ai|doosre ai) se (?:poocho|pucho|pooch lo)(?:[:]\s*|\s+)(?P<text>.+)",
      lambda m, t: Action("ask_ai", {"text": _q(m.group("text"))})),

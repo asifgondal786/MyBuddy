@@ -82,6 +82,14 @@ DEFAULTS: dict[str, Any] = {
     "bridge": _BRIDGE_DEFAULTS,
     "bridge_state_file": "memory/bridge_state.json",
     "bridge_journal_file": "memory/bridge_journal.jsonl",
+    # Phase 13.6: bounded Copilot fix loop (experimental, default OFF)
+    "fix_loop_enabled": False,
+    "fix_loop_max_iters": 5,
+    "fix_loop_max_seconds": 600,
+    "fix_loop_command_timeout": 120,
+    "fix_loop_test_command": "",    # khali = auto-detect (tests/ -> unittest, warna pytest)
+    "fixloop_state_file": "memory/fixloop_state.json",
+    "fixloop_journal_file": "memory/fixloop_journal.jsonl",
 }
 
 

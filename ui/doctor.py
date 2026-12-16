@@ -333,6 +333,28 @@ def doctor() -> int:
         _line(False, "bridge", f"{type(e).__name__}: {e}")
         problems += 1
 
+    print("\nFix loop (Phase 13.6)")
+    try:
+        from core import fixloop as _fixloop
+
+        fst = _fixloop.status()
+        if fst["enabled"]:
+            _line(None, "fix_loop_enabled", "ON (experimental) — confirm ke saath chalta hai")
+        else:
+            _line(True, "fix_loop_enabled", "off (default) — experimental, apni marzi se on karo")
+        _line(bool(fst["layer_ok"]), "fix loop layer",
+              f"{fst['layer']}" + ("" if fst["layer_ok"] else " — UIA/OCR chahiye, warna loop refuse karega"))
+        if fst["status"]:
+            _line(fst["status"] in ("fixed", "already_green", "undone", "stopped"),
+                  "fix loop state",
+                  f"{fst['status']} — {fst['reason']}" + (f" | checkpoint: {'maujood' if fst['checkpoint_exists'] else 'gayab'}"
+                                                          if fst["checkpoint"] else ""))
+        else:
+            _line(True, "fix loop state", "kabhi nahi chala")
+    except Exception as e:  # fixloop toote to doctor na mare
+        _line(False, "fix loop", f"{type(e).__name__}: {e}")
+        problems += 1
+
     print("\nVoice")
     if not _print_devices():
         problems += 1

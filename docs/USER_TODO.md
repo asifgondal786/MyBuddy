@@ -128,15 +128,24 @@ Priority: `zaroori` > `behtar` > `optional`. Jo ho jaye use "Done" mein bhej diy
   `BUDDY_BRIDGE_KEY` (ya config `bridge.api_key_env`) khud set karo — Buddy key kabhi store nahi karta.
 - **Status:** clipboard mode live demo ho chuka (copy + `jawab liya` + status); aap ka apna chat paste test open hai
 
-### T11 — Real Copilot adapter (experimental) ek throw-away repo par (optional)
-- **Kaam:** 13.6 ke baad `fix_loop_enabled` ko `true` karne ka faisla karo — pehle ek throw-away repo par
-  real adapter try karo.
-- **Kyun zaroori:** real adapter experimental hai; apne asli project par tabhi chalao jab aap satisfied ho.
-- **Kaise:** ek chhota temp git repo banao jisme failing test ho, `project_add`, phir config mein
-  `"fix_loop_enabled": true` aur `python main.py "fix loop <project>"`.
-- **Verify:** journal mein iterations; `fix loop undo` se checkpoint wapas.
-- **Blocks:** kuch nahi (optional, experimental).
-- **Status:** open
+### T11 — Fix loop real Copilot adapter (throw-away repo par) (optional)
+- **Kaam:** ek throw-away test repo banao (ya `E:/Tajir` jaisa chhota project), `config.json` mein
+  `"fix_loop_enabled": true` + `"allowed_paths"` mein wo repo add karo, VS Code kholo (Copilot Chat panel
+  saamne, `editor.accessibilitySupport` "on" — T6 ho chuka), phir `python main.py "<project> ke tests theek karo"`
+  → confirm.
+- **Kyun zaroori:** `CopilotAdapter` (focus → type prompt → Enter → screen read) sirf asli VS Code +
+  Copilot Chat ke saath test hota hai; tests `FakeCopilot` se hote hain. Fix loop experimental hai.
+- **Kaise:**
+  1. Throw-away repo (asli kaam wala repo nahi): 1 failing test + chhoti si ghalat file.
+  2. `config.json`: `"fix_loop_enabled": true`, `"allowed_paths"` mein repo path.
+  3. VS Code mein repo + Copilot Chat kholo; `python main.py --probe` se layer `uia`/`ocr` confirm karo.
+  4. `python main.py "<repo path> ke tests theek karo"` → confirm → `python main.py "fix loop ka haal"`.
+  5. Kuch ghalat ho to `python main.py "fix loop rok do"` ya `python main.py "fix loop undo"`.
+- **Verify:** `memory/fixloop_journal.jsonl` mein start/iter/done lines; `fix_loop_undo` ke baad repo
+  pehle jaisa; `--doctor` ke **Fix loop (Phase 13.6)** section mein state + checkpoint.
+- **Blocks:** kuch nahi (optional, experimental) — 13.7 final report ke baad bhi kar sakte ho.
+- **Status:** open (13.6 ready; default OFF — aap on karke try karo)
+
 
 ## Done
 (abhi kuch nahi — jo item verify ho jaye use yahan bhej diya jayega)

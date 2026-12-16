@@ -10,8 +10,9 @@ interpreter mein; OCR on-demand), aur **13.2** screen tools (`screen_read`, `scr
 `screen_click`, `screen_type` — UIA/OCR layer, sensitive window refuse, default screenshot
 save nahi), **13.3** Approval Guard (prompt text padh kar rules se match, default ASK, rate
 limit, kill switch, journal, panel ka **Eyes** tab), **13.4** file index (SQLite FTS5 + LIKE
-fallback, incremental, deny-list, watcher), aur **13.5** second-opinion bridge (clipboard / local /
-api — reply DATA hai). Jo kaam sirf aap kar sakte ho uska ledger:
+fallback, incremental, deny-list, watcher), **13.5** second-opinion bridge (clipboard / local /
+api — reply DATA hai), aur **13.6** bounded Copilot fix loop (experimental, default OFF, checkpoint +
+undo). Jo kaam sirf aap kar sakte ho uska ledger:
 [docs/USER_TODO.md](docs/USER_TODO.md). Poora plan: [docs/PHASE_13.md](docs/PHASE_13.md).
 Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
 
@@ -28,7 +29,7 @@ Control panel ke 7 tabs:
 | Tab | Kya karta hai |
 |---|---|
 | **Home** | On / Off / Lock, pichhli dafa ka recap, har tab ka shortcut |
-| **Tools** | 76 tools — list se chuno, form bharo, **Chalao** (safety + confirm wahi) |
+| **Tools** | 80 tools — list se chuno, form bharo, **Chalao** (safety + confirm wahi) |
 | **Projects** | registry, Start / Stop / Open folder / Health (sab) |
 | **Routines** | list, "Abhi chalao", "Hatao", naya routine (roz ka waqt ya har X minute) |
 | **Memory** | facts + history, nayi yaad, "Bhool jao" |
@@ -92,7 +93,7 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (914 tests)
+Tests: `python -m unittest discover -s tests -t .`  (982 tests)
 
 ## Secrets, repo hygiene, hotkey conflict (Phase 13.0b)
 - **`core/redact.py`** — ek hi jagah secrets chhupana: tokens, `Bearer`, URL credentials,
@@ -267,6 +268,27 @@ python main.py "bridge ka haal"                                          # mode,
   `memory/bridge_journal.jsonl` mein sirf hash + redacted summary.
 - Tools: `ask_ai` (SAFE; api mode par MEDIUM), `bridge_reply` (SAFE), `bridge_status` (SAFE).
 - Doctor: **Bridge (Phase 13.5)** section. Panel: koi tab nahi.
+
+### Bounded fix loop (13.6) — experimental, **default OFF**
+`config.json` mein `"fix_loop_enabled": true` (default `false`) + UIA/OCR layer + project
+`allowed_paths` ke andar. Loop: tests fail → checkpoint (backup) → Copilot ko prompt → files badli? →
+tests dobara — max `fix_loop_max_iters` (5, cap 10) / `fix_loop_max_seconds` (600) tak. Koi file na
+badle to turant rukta hai. Har iteration `memory/fixloop_journal.jsonl` mein (redacted).
+```
+python main.py "tajir ke tests theek karo"     # project = path ya projects.json ka naam (confirm leta hai)
+python main.py "fix loop ka haal"              # enabled?, layer, state, project, checkpoint
+python main.py "fix loop rok do"               # current iteration ke baad stop
+python main.py "fix loop undo"                 # checkpoint se project wapas (restore + nayi files hatao)
+```
+- **Refuse:** `fix_loop_enabled=false`, layer `keyboard` (UIA/OCR chahiye), project allowed_paths ke bahar,
+  test command na mile.
+- **Stop conditions:** tests pass (`fixed`), pehle se pass (`already_green`), koi file nahi badli
+  (`no_change`), `max_iters`, time limit (`timeout`), user stop (`stopped`), adapter error.
+- **Adapters:** `FakeCopilot` (tests) aur `CopilotAdapter` (experimental real: VS Code focus → type
+  prompt → Enter → screen read, injectable steps). Real adapter live test ledger **T11** mein hai.
+- Tools: `fix_loop` (DANGEROUS, confirm), `fix_loop_status` (SAFE), `fix_loop_stop` (SAFE),
+  `fix_loop_undo` (MEDIUM). Doctor: **Fix loop (Phase 13.6)** section.
+- CLI confirm ab non-interactive / Ctrl+C par default **deny** karta hai (crash nahi).
 
 ## Apps control + Allow dialogs (Phase 11)
 Buddy tumhari khuli apps dekhta hai, kisi ko saamne laata hai, aur usme keys bhej sakta hai.
@@ -490,11 +512,11 @@ core/    models, config, logger, registry, executor, projects (2), memory (5), p
          routines (9), keys (10), win32 (11), allower (11), probe (13.0),
          redact (13.0b), capabilities (13.0b), deny (13.0b), jsonc (13.1),
          guard (13.2), uia (13.2), ocr (13.2), winput (13.2), approvals/ (13.3), index (13.4),
-         bridge (13.5)
+         bridge (13.5), fixloop (13.6)
 brain/   base.py, direct_brain.py, rule_brain.py, llm_brain.py, buddy_gate.py
 tools/   shell, files, process, git, system, projects, memory, chat, routines, windows,
          eyes (13.0), vscode (13.1), screen (13.2), approvals (13.3), index (13.4), bridge (13.5),
-         dummy
+         fixloop (13.6), dummy
 scripts/ check_repo.py (13.0b)
 safety/  policy.py
 ui/      window, panel (12), cli, service, buddy, auth, startup, tray (10), hotkey (10),
@@ -546,11 +568,19 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)
 | `bridge` | (13.5) `{mode: clipboard\|local\|api, chat_url, provider, model, daily_cap: 20, max_chars: 4000, api_key_env}` — env var ka **naam**, value kabhi config mein nahi |
 | `bridge_state_file` | (13.5) usage/last reply state (default `memory/bridge_state.json`) |
 | `bridge_journal_file` | (13.5) bridge journal (default `memory/bridge_journal.jsonl`) |
+| `fix_loop_enabled` | (13.6) bounded Copilot fix loop — default `false` (experimental) |
+| `fix_loop_max_iters` | (13.6) max iterations (default 5, hard cap 10) |
+| `fix_loop_max_seconds` | (13.6) time limit (default 600) |
+| `fix_loop_command_timeout` | (13.6) ek test run ka timeout (default 120) |
+| `fix_loop_test_command` | (13.6) khali = auto-detect (`tests/` → unittest, warna pytest) |
+| `fixloop_state_file` | (13.6) state (default `memory/fixloop_state.json`) |
+| `fixloop_journal_file` | (13.6) journal (default `memory/fixloop_journal.jsonl`) |
 
 ## Agla kaam
 - **Phase 13 "Eyes"** — 13.0 (probe), 13.0b (redaction/hygiene), 13.1 (VS Code approvals),
-  13.1b (readers), 13.2 (screen tools), 13.3 (Approval Guard), 13.4 (file index) aur 13.5
-  (second-opinion bridge) ho gaye; agla **13.6** bounded Copilot fix loop.
+  13.1b (readers), 13.2 (screen tools), 13.3 (Approval Guard), 13.4 (file index), 13.5
+  (second-opinion bridge) aur 13.6 (bounded fix loop) ho gaye; agla **13.7** final hardening
+  (red-team, doctor, guide, zip).
   Plan: [docs/PHASE_13.md](docs/PHASE_13.md).
 - **Voice behtar karna**: abhi Windows Speech (SAPI) hai — sirf en-US, aur shor mein
   galat sun leta hai. Agla qadam: wake word ko zyada naam se pehchanna ("buddy", "badi",

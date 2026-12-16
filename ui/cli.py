@@ -53,7 +53,12 @@ Routines — waqt wale kaam (Phase 9):
 
 def ask_confirm(tool, args: dict, risk: Risk) -> bool:
     print(f"\n[!] {risk.value.upper()} action: {tool.name} {args}")
-    return input("    Allow? [y/N]: ").strip().lower() in ("y", "yes", "haan", "han")
+    try:
+        answer = input("    Allow? [y/N]: ")
+    except (EOFError, KeyboardInterrupt):  # non-interactive / Ctrl+C = mana (default deny)
+        print()
+        return False
+    return answer.strip().lower() in ("y", "yes", "haan", "han")
 
 
 def show(res: Result) -> None:

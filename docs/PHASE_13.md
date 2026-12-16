@@ -16,7 +16,7 @@ Buddy ko apps ke **andar** aankhein aur haath dena — magar safely. Har cheez
 | 13.3 | Approval Guard (`core/approvals/`: prompt-text policy engine, rules file, rate limit, kill switch, journal, panel Eyes tab, doctor) | **ho gaya** |
 | 13.4 | File index (`core/index.py`, `tools/index.py`: SQLite FTS5 + LIKE fallback, incremental, deny-list, watcher, doctor) | **ho gaya** |
 | 13.5 | Second-opinion bridge (`core/bridge.py`, `tools/bridge.py`: clipboard default / local / api inert without key, caps, redaction, reply is data, doctor) | **ho gaya** |
-| 13.6 | Bounded Copilot fix loop (experimental, off by default) | pending |
+| 13.6 | Bounded Copilot fix loop (`core/fixloop.py`, `tools/fixloop.py`: off by default, checkpoint/undo, FakeCopilot + CopilotAdapter, stop conditions, journal, doctor) | **ho gaya** |
 
 ## Security rules (poori phase par lagu)
 
@@ -485,3 +485,60 @@ chat_url hint; local success/redact reply/failure/not-executed/config mode; api 
 anthropic/missing model/unknown provider/network error/key never journaled; take_reply text/
 clipboard/redact/empty/truncate/journal; status modes/last reply; tools ask_ai/bridge_reply/
 bridge_status/risk_for; RuleBrain phrases) → suite **858 → 914** (2 skipped).
+
+## Step 13.6 — Bounded Copilot fix loop (experimental, OFF by default)
+
+### Kya add hua
+- `core/fixloop.py`:
+  - Config: `fix_loop_enabled` (false), `fix_loop_max_iters` (5, hard cap 10), `fix_loop_max_seconds`
+    (600), `fix_loop_command_timeout` (120), `fix_loop_test_command` (khali = auto: `tests/` →
+    unittest, `pytest.ini`/`pyproject.toml`/`test_*.py` → pytest), `fixloop_state_file`,
+    `fixloop_journal_file`.
+  - `run(project, command, max_iters, adapter, timeout, max_seconds, now_fn)`:
+    - Refuse: `fix_loop_enabled=false`, layer keyboard (UIA/OCR chahiye), project allowed_paths ke
+      bahar, project na mile, test command na mile, adapter mein `send_prompt` na ho.
+    - Pehle tests: pass → `already_green` (kuch nahi kiya, checkpoint nahi). Fail → checkpoint
+      (`backups/fixloop/fixloop_<ts>_<pid>`, `.git`/`node_modules`/`.venv`/`__pycache__` skip, 2MB+
+      skip) → state active.
+    - Har iteration: stop_requested? time limit? → prompt (`build_prompt`: project, iteration,
+      rules, redacted test output tail) → `adapter.send_prompt` → snapshot diff (`changed`; koi file
+      nahi badli → `no_change` stop) → tests dobara → pass → `fixed`. External `stop_requested`
+      progress-save mein overwrite nahi hota.
+    - Stop statuses: `fixed`, `already_green`, `no_change`, `max_iters`, `timeout`, `stopped`,
+      `adapter_error`, `error`, `disabled`, `no_layer`, `blocked`.
+  - `undo()` — checkpoint se files restore + checkpoint ke baad bani files hatao; status `undone`.
+  - `request_stop()` / `stop_requested()`, `load_state()`/`save_state()`, `journal()`/`journal_tail()`
+    (`memory/fixloop_journal.jsonl`, output/reply/reason redacted 240 chars), `snapshot()`,
+    `make_checkpoint()`, `run_tests()` (timeout, OSError safe), `split_command()` (Windows quotes),
+    `default_command()`, `resolve_project()` (path / ROOT-relative / projects.json naam),
+    `status()`/`status_text()`.
+  - `FakeCopilot(project, steps, reply)` — scripted edits (dict ya callable) + prompts record.
+  - `CopilotAdapter` — experimental real adapter: injectable `focus_fn`/`type_fn`/`submit_fn`/
+    `read_fn`/`sleep_fn`; defaults `win32.find_window/focus_window`, `ScreenType`, `win32.send_combo("enter")`,
+    `ScreenRead`; reply stable hone tak poll (`wait`, `poll`, `max_wait`). Reply DATA hai.
+- `tools/fixloop.py` — `fix_loop` (DANGEROUS, confirm), `fix_loop_status` (SAFE),
+  `fix_loop_stop` (SAFE), `fix_loop_undo` (MEDIUM).
+- `brain/rule_brain.py`: "tajir ke tests theek karo" / "<project> ke tests theek karo" → `fix_loop
+  {project}`; "tests theek karo [project]" / "fix loop chalao <project>" → `fix_loop`;
+  "fix loop rok do / stop karo" → `fix_loop_stop`; "fix loop undo / wapas karo" → `fix_loop_undo`;
+  "fix loop ka haal / status" → `fix_loop_status`.
+- `ui/doctor.py`: **Fix loop (Phase 13.6)** section — enabled off/on, layer ok?, state + checkpoint.
+- `ui/cli.py`: `ask_confirm` non-interactive (EOFError) / Ctrl+C par default **deny** (pehle traceback
+  aata tha jab confirm input na ho).
+
+### Live demo (temp throwaway repo + FakeCopilot; real config off hi hai)
+- `python main.py "fix loop ka haal"` → "Fix loop: OFF (default) ... layer: uia (theek)".
+- `python main.py "tajir ke tests theek karo"` → DANGEROUS confirm → non-interactive par default deny
+  ("Confirmation nahi mili, action cancel").
+- In-process temp repo (`calc.py` ghalat, unittest fail): `run()` → `fixed` (1 iter, changed `calc.py`),
+  tests pass; `undo()` → `calc.py` wapas `a - b`, 2 files restore. Real Copilot adapter live test T11.
+
+### Tests
+`tests/test_fixloop.py` 68 (disabled/preconditions/layer keyboard+ocr/project missing+blocked+registry/
+already_green/adapter missing; fixed 1st/2nd iter, checkpoint original, state, journal events, new
+file, prompt redaction, max_iters cap; no_change/max_iters/adapter_error/stop during run/idle stop/
+time limit/journal redaction; undo restore+remove/no checkpoint/missing dir/explicit missing/unique
+checkpoints/ignore dirs/huge skip/snapshot; split/default commands/run_tests ok+bad+timeout/build
+prompt redact/FakeCopilot; CopilotAdapter flow + focus/type/submit/read fail + timeout; tools
+disabled/risk/confirm/success/failure/status-stop-undo; CLI confirm yes/no/EOF/Ctrl+C; RuleBrain
+phrases) → suite **914 → 982** (2 skipped).
