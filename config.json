@@ -1,6 +1,10 @@
 {
-  "allowed_paths": ["workspace"],
-  "project_scan_roots": ["workspace"],
+  "allowed_paths": [
+    "workspace"
+  ],
+  "project_scan_roots": [
+    "workspace"
+  ],
   "projects_file": "memory/projects.json",
   "confirm_medium": false,
   "command_timeout": 60,
@@ -11,5 +15,17 @@
     "model": "smollm3-3b-q4km",
     "timeout": 120,
     "num_ctx": 4096
-  }
+  },
+  "hotkey": "ctrl+alt+j",
+  "kill_switch_hotkey": "ctrl+alt+shift+x",
+  "index_roots": [
+    "E:\\CareerBridge\\CareerBridge-Backend",
+    "E:\\CareerBridge\\CareerBridge-Backend-ai-name-fix",
+    "E:\\CareerBridge\\CareerBridge-Backend-revoke",
+    "E:\\CareerBridge\\CareerBridge-Extension",
+    "E:\\CareerBridge\\CareerBridge-Frontend",
+    "E:\\CareerBridge\\CareerBridge-Frontend-extraction-baseline-harness",
+    "E:\\CareerBridge\\llama.cpp",
+    "E:\\CareerBridge\\tmp-prepush"
+  ]
 }

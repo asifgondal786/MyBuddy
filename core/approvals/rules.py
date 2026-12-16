@@ -3,7 +3,9 @@
 Rule file (`memory/approval_rules.json`, config `approval_rules_file`):
   {"version": 1, "rules": [{"id": "allow-pytest", "action": "allow", "command": "^pytest\\b",
                             "prompt": "", "source": ["copilot"], "enabled": true, "note": ""}]}
-- deny > allow; koi match nahi = ask; file na ho = koi rule nahi (sab ask).
+- deny > ask > allow; koi match nahi = ask; file na ho = koi rule nahi (sab ask).
+- "ask" rule ek explicit guard hai: agar kal koi allow rule match bhi kare to bhi ASK hoga.
+- top-level "default" sirf "ask" ho sakta hai (koi bhi aur value error + ignore).
 - allow rule ka command pattern broad ho (khatarnak command bhi match kare) to reject.
 - chained command (`&&`, `||`, `;`, `|`, newline): har part allow hona chahiye, warna ask.
 """
@@ -22,7 +24,8 @@ from core.config import ROOT, cfg
 
 DEFAULT_RULES_FILE = "memory/approval_rules.json"
 EXAMPLE_FILE = "memory/approval_rules.example.json"
-ACTIONS = ("allow", "deny")
+ACTIONS = ("allow", "deny", "ask")
+DEFAULT_POLICY = "ask"
 _ID_RE = re.compile(r"^[A-Za-z0-9_.-]{1,48}$")
 
 DANGEROUS_PROBES = (
@@ -180,7 +183,7 @@ def validate_rule(d: Any) -> list[str]:
         errs.append("id chahiye (1-48 chars: letters, digits, _ . -)")
     action = str(d.get("action") or "").strip().lower()
     if action not in ACTIONS:
-        errs.append("action 'allow' ya 'deny' hona chahiye")
+        errs.append("action 'allow', 'deny' ya 'ask' hona chahiye")
     cmd, prm = d.get("command") or "", d.get("prompt") or ""
     if not isinstance(cmd, str) or not isinstance(prm, str):
         errs.append("command/prompt regex string honi chahiye")
@@ -230,6 +233,8 @@ def load_rules(path: str | Path | None = None) -> tuple[list[Rule], list[str]]:
     data, errs = _read_raw(path)
     out: list[Rule] = []
     seen: set[str] = set()
+    if "default" in data and str(data.get("default", "")).strip().lower() != DEFAULT_POLICY:
+        errs.append("default sirf \"ask\" ho sakta hai — koi aur default ignore kiya gaya")
     for i, d in enumerate(data.get("rules", [])):
         bad = validate_rule(d)
         rid = str(d.get("id") or f"#{i}") if isinstance(d, dict) else f"#{i}"
@@ -363,6 +368,18 @@ def _find_deny(rules: list[Rule], text: str, cmd: str, parts: list[str], source:
     return None
 
 
+def _find_ask(rules: list[Rule], text: str, cmd: str, parts: list[str], source: str) -> Rule | None:
+    """Explicit ask rule: allow ke upar, deny ke neeche."""
+    for r in rules:
+        if r.action != "ask":
+            continue
+        if _rule_matches(r, text, cmd, source):
+            return r
+        if r.command and any(_rule_matches(r, text, p, source) for p in parts):
+            return r
+    return None
+
+
 def evaluate(rules: list[Rule], text: str, source: str = "unknown") -> Decision:
     """Prompt text + rules -> Decision (allow | deny | ask)."""
     source = source if source in SOURCES else "unknown"
@@ -374,6 +391,9 @@ def evaluate(rules: list[Rule], text: str, source: str = "unknown") -> Decision:
         deny = next((r for r in hits if r.action == "deny"), None)
         if deny:
             return Decision("deny", deny.id, f"rule {deny.id} (prompt match)", "", [], sigs, source)
+        ask = next((r for r in hits if r.action == "ask" and r.prompt), None)
+        if ask:
+            return Decision("ask", ask.id, f"rule {ask.id} (ask)", "", [], sigs, source)
         allow = next((r for r in hits if r.action == "allow" and r.prompt), None)
         if allow and not sigs:
             return Decision("allow", allow.id, f"rule {allow.id} (prompt match)", "", [], sigs, source)
@@ -382,12 +402,19 @@ def evaluate(rules: list[Rule], text: str, source: str = "unknown") -> Decision:
     deny = _find_deny(rules, clean, cmd, parts, source)
     if deny:
         return Decision("deny", deny.id, f"rule {deny.id}", cmd, [], sigs, source)
+    ask_rule = _find_ask(rules, clean, cmd, parts, source)
+    if ask_rule:
+        return Decision("ask", ask_rule.id, f"rule {ask_rule.id} (ask)", cmd, [], sigs, source)
     if sigs:
         return Decision("ask", "", "suspicious: " + ", ".join(sigs), cmd, [], sigs, source)
     results: list[tuple[str, str, str]] = []
     for p in parts:
+        a_hit = next((r for r in rules if r.action == "ask" and _rule_matches(r, clean, p, source)), None)
         hit = next((r for r in rules if r.action == "allow" and _rule_matches(r, clean, p, source)), None)
-        results.append((p, "allow" if hit else "ask", hit.id if hit else ""))
+        if a_hit:
+            results.append((p, "ask", a_hit.id))
+        else:
+            results.append((p, "allow" if hit else "ask", hit.id if hit else ""))
     asks = [p for p, a, _ in results if a == "ask"]
     if asks:
         return Decision("ask", "", f"chain ka har part allow nahi: {asks[0][:60]}", cmd, results, sigs, source)

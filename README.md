@@ -94,7 +94,7 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (1035 tests)
+Tests: `python -m unittest discover -s tests -t .`  (1074 tests — Phase 14.0 tak)
 
 ## Secrets, repo hygiene, hotkey conflict (Phase 13.0b)
 - **`core/redact.py`** — ek hi jagah secrets chhupana: tokens, `Bearer`, URL credentials,
@@ -290,6 +290,19 @@ python main.py "fix loop undo"                 # checkpoint se project wapas (re
 - Tools: `fix_loop` (DANGEROUS, confirm), `fix_loop_status` (SAFE), `fix_loop_stop` (SAFE),
   `fix_loop_undo` (MEDIUM). Doctor: **Fix loop (Phase 13.6)** section.
 - CLI confirm ab non-interactive / Ctrl+C par default **deny** karta hai (crash nahi).
+
+### Phase 14 (bina API key) — 14.0 housekeeping
+Phase 14 ka poora record: [docs/PHASE_14.md](docs/PHASE_14.md). Step 14.0 mein:
+- **Hotkey fix (T2 done):** `config.json` mein `"hotkey": "ctrl+alt+j"` aur `"kill_switch_hotkey":
+  "ctrl+alt+shift+x"` (dono `--hotkey-check` se free nikle; backup `backups/` mein). Doctor ab
+  `[ok] hotkey Ctrl+Alt+J` dikhata hai.
+- **Index live (T9):** `index_roots` mein sirf 8 registered project paths; `index_build` →
+  4355 scanned, 3233 indexed, 14 denied skip, FTS5, ~88 MB.
+- **Approval rules (T7):** `memory/approval_rules.json` = `"default": "ask"` + 5 deny + 4 ask rules,
+  **koi allow rule nahi**; engine mein naya `ask` action (deny > ask > allow) aur `default` sirf `ask`.
+- **`core/ledger.py`** — `docs/USER_TODO.md` ka `## Open items` parse karta hai (priority order).
+- **Doctor** ke aakhir mein **"Ab kya karna baqi hai"** section: open ledger items ek-ek line par
+  (`[zaroori] T1 — ...`), aur Ollama band hone par saaf message (rules se chalega, LLM optional T15).
 
 ## Apps control + Allow dialogs (Phase 11)
 Buddy tumhari khuli apps dekhta hai, kisi ko saamne laata hai, aur usme keys bhej sakta hai.
@@ -615,7 +628,7 @@ guard test · T9 index_roots + index_build · T10 clipboard bridge apne chat mei
 loop real Copilot adapter (optional). Ho chuke: T3, T6. Har item ka copy-paste steps
 [docs/USER_TODO.md](docs/USER_TODO.md) mein hai.
 
-## Agla kaam (Phase 14 ideas)
+## Phase 14 ideas (jo ab steps ban rahe hain — dekho docs/PHASE_14.md)
 - **Voice behtar karna**: abhi Windows Speech (SAPI) hai — sirf en-US, aur shor mein
   galat sun leta hai. Agla qadam: wake word ko zyada naam se pehchanna ("buddy", "badi",
   "body") aur confidence ke hisab se shor ko chhorna.

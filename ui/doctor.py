@@ -195,6 +195,21 @@ def _line(ok: bool | None, label: str, detail: str = "") -> None:
     print(f"  {mark}{label:<26}{detail}")
 
 
+def todo_section() -> tuple[bool | None, str, str, list[str]]:
+    """'Ab kya karna baqi hai' — docs/USER_TODO.md ke open items, priority order mein.
+
+    Returns (ok, label, detail, item lines). ok=None sirf jab koi `zaroori` item open ho.
+    """
+    from core import ledger
+
+    items = ledger.open_items()
+    if not items:
+        return True, "user todo", "kuch baqi nahi — sab done (docs/USER_TODO.md)", []
+    c = ledger.counts(items)
+    detail = f"{len(items)} open: " + ", ".join(f"{k} {c[k]}" for k in ledger.PRIORITY_ORDER if c.get(k))
+    return (None if c.get("zaroori") else True), "user todo", detail, ledger.summary_lines(items)
+
+
 def doctor() -> int:
     print("Buddy — setup check\n")
     problems = 0
@@ -225,7 +240,9 @@ def doctor() -> int:
         up = _port_open(hostname, port)
         # Band ho to bhi Buddy chalta hai (rules se) — is liye warn, error nahi.
         _line(True if up else None, "ollama",
-              f"{host} ({model})" + ("" if up else " — band hai, rules se chalega"))
+              f"{host} ({model})" + ("" if up else
+                                     " — band hai; koi masla nahi, Buddy rules se chalega"
+                                     " (LLM optional hai — USER_TODO T15)"))
 
     print("\nState")
     try:
@@ -406,6 +423,15 @@ def doctor() -> int:
     else:
         _line(False, "speech engine", err)
         problems += 1
+
+    print("\nAb kya karna baqi hai")
+    try:
+        ok, label, detail, lines = todo_section()
+        _line(ok, label, detail)
+        for ln in lines:
+            print(f"          {ln}")
+    except Exception as e:  # ledger toote to doctor na mare
+        _line(False, "user todo", f"{type(e).__name__}: {e}")
 
     print()
     if problems:

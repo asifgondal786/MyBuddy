@@ -203,3 +203,17 @@ py -3.11 main.py --doctor                   # setup check
 ```
 
 Kuch bhi ghalat lage to: `approvals pause` / `index pause` / `fix loop rok do` / `fix loop undo`.
+
+---
+
+## 8) Phase 14 update (14.0) — hotkey + ledger + rules
+
+- **Hotkey ab `Ctrl+Alt+J`** hai (T2 done). `config.json` mein `hotkey` aur `kill_switch_hotkey`
+  (`ctrl+alt+shift+x`) dono set hain; `--doctor` ke Window section mein `[ok] hotkey Ctrl+Alt+J` dikhta hai.
+- **Doctor ka naya section "Ab kya karna baqi hai"** — `docs/USER_TODO.md` ke open items priority
+  order mein (`zaroori` > `behtar` > `optional`), ek line per item (ID — kaam).
+- **`memory/approval_rules.json`** — sirf `deny` + `ask` rules, `"default": "ask"`; koi allow rule
+  nahi. Allow rules aap khud add karo (T7) — explicit `ask` rule allow ko bhi override karta hai.
+- **Index** ab 8 registered projects par bana hua hai (3233 files, FTS5, ~88 MB) — `index status` se dekho.
+- Naye ledger items: T12 (VS Code + Copilot Chat probe), T13 (browser profile login), T14 (companion
+  extension), T15 (Ollama optional), T16 (mic calibration), T17 (apps.json review).
