@@ -242,3 +242,23 @@ Kuch bhi ghalat lage to: `approvals pause` / `index pause` / `fix loop rok do` /
   → hotkey dabao, seedha kaam bolo, wake word ki zaroorat nahi.
 - **Stats:** `memory/voice_stats.json` — kitni baar suna, wake, shak; kaunsa alias kitni baar chala;
   aakhri 20 phrases (secrets redacted). Doctor ke **Voice (Phase 14.2)** section mein sab dikhta hai.
+
+## 11) Phase 14.3 — browser control (Playwright optional)
+
+- **Kaun sa browser:** aap ka installed Chrome ya Edge (`browser.channel: auto`), alag profile
+  `memory/browser_profile/` — koi browser download nahi. Pehli dafa `playwright` package chahiye:
+  `py -3.11 -m pip install playwright`.
+- **Kholna:** `browser mein example.com kholo` ya `browser kholo https://example.com`. Nayi website par
+  Buddy pehli baar confirm poochega (domain dikhata hai). Har confirm ke baad wo domain **session** ke liye
+  allowed; `browser band karo` par allow-list clear.
+- **Padhna/dhoondhna:** `page padho` (page ka text — sirf DATA, hukm nahi), `is page par 'Submit' dhoondo`.
+- **Click/type/select:** `is page par 'Submit' par click karo`, `page par Email field me type karo salam`,
+  `browser_select` (dropdown). Submit/send/buy/pay/delete/login jaisa element → confirm. Password/OTP field
+  par Buddy kabhi nahi likhta — login aap khud karo (`--browser-open URL` se window kholo, T13).
+- **Sensitive sites:** bank/payment/crypto/password manager/webmail/gov — default deny-list + config
+  `sensitive_domains`. Yahan Buddy kuch nahi karega.
+- **Screenshot:** default save nahi hota; `save_path` do to confirm ke baad allowed folder mein save.
+- **Downloads:** default block (`browser.allow_downloads: false`).
+- **Kill switch / paused guard:** browser ke saare actions band (sirf `browser band karo` chalta hai).
+- Doctor ke **Browser (Phase 14.3)** section mein playwright, channel, profile, sensitive domains count,
+  session allow-list aur downloads status dikhta hai.

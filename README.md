@@ -94,7 +94,7 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (1276 tests — Phase 14.2 tak)
+Tests: `python -m unittest discover -s tests -t .`  (1392 tests — Phase 14.3 tak)
 
 ## Secrets, repo hygiene, hotkey conflict (Phase 13.0b)
 - **`core/redact.py`** — ek hi jagah secrets chhupana: tokens, `Bearer`, URL credentials,
@@ -337,6 +337,34 @@ Phase 14 ka poora record: [docs/PHASE_14.md](docs/PHASE_14.md). Step 14.0 mein:
 - **Doctor:** **Voice (Phase 14.2)** section (aliases, thresholds, spoken confirm, push-to-talk, stats,
   mic tuning proposal, devices, speech engine).
 - Is PC par real bol kar calibration aap ka kaam hai (T16); tests fake audio/ear se.
+
+### Browser control (Phase 14.3) — `core/browser/`, `tools/browser.py`
+- **Playwright optional** (`py -3.11 -m pip install playwright` — sirf Python package, **koi browser download
+  nahi**): system ka Chrome/Edge `channel` se (`browser.channel: auto` → chrome phir msedge), dedicated
+  profile `memory/browser_profile/` (git-ignored; login yahin save — T13). Visible window, worker thread.
+- **9 tools:** `browser_open url`, `browser_read` (DATA note, max chars), `browser_find text|role`,
+  `browser_click target` (element re-verify; `confirm_danger`), `browser_type target text` (password/OTP
+  hard-block), `browser_select option target`, `browser_screenshot` (default save NAHI; `save_path` →
+  confirm + allowed folder), `browser_tabs` (list; `select=N` switch), `browser_close` (allow-list clear).
+- **Safety:** `sensitive_domains` deny-list (29 defaults: bank/payment/crypto/password manager/webmail/gov
+  + config extra) → refused; **per-session domain allow-list** — nayi website par pehli visit `browser_open`
+  DANGEROUS confirm (domain dikhata hai), config `browser.allowed_domains` hamesha allowed; har action se
+  pehle current page domain check (redirect/navigation par nayi/sensitive site → block/warning); sirf
+  http/https (javascript:/file:/data: mana); dangerous labels (submit/send/post/buy/pay/delete/login/
+  transfer/confirm...) ya `type=submit` element → DANGEROUS confirm ya `confirm_danger=true`; password/OTP
+  fields par typing/click kabhi nahi; login wall → "aap khud login karo (T13)"; downloads blocked by
+  default (`browser.allow_downloads` false); rate limit 40/min; kill switch/paused guard sab actions band
+  (sirf `browser_close` chalta hai); page content = DATA (hukm nahi); cookies/storage kabhi read nahi.
+- **CLI:** `py -3.11 main.py --browser-open URL` (T13 manual login ke liye visible window).
+- **Phrases:** `browser mein example.com kholo` / `browser kholo https://...` → `browser_open`;
+  `page padho` → `browser_read`; `is page par 'Submit' dhoondo` → `browser_find`; `is page par 'Submit'
+  par click karo` → `browser_click`; `page par Email field me type karo ...` → `browser_type`;
+  `browser tabs` → `browser_tabs`; `browser band karo` → `browser_close`.
+- **Doctor:** **Browser (Phase 14.3)** section (playwright, channel, profile, sensitive domains count,
+  session allow-list, downloads, read limit).
+- Real demo (is PC par, local test page): open → read → find → type Email → password refused → select →
+  click "Say Hello" → read reflects email → click "Submit" (confirm) → link navigation → screenshot
+  (no-save + saved) → tabs → PayPal refused → close (allow-list clear). Tests fake backend se.
 
 ## Apps control + Allow dialogs (Phase 11)
 Buddy tumhari khuli apps dekhta hai, kisi ko saamne laata hai, aur usme keys bhej sakta hai.
@@ -625,6 +653,8 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)
 | `fixloop_journal_file` | (13.6) journal (default `memory/fixloop_journal.jsonl`) |
 | `apps_file` | (14.1) app profiles JSON (default `memory/apps.json`; example `memory/apps.example.json`) |
 | `voice` | (14.2) `{wake_aliases: [buddy, badi, body, buddi], wake_threshold: 0.55, confirm_below_threshold: 0.35, spoken_confirm: false, push_to_talk: false, push_to_talk_hotkey: "ctrl+alt+space", confirm_timeout: 8.0, stats_file, tuning_file, phrase_log_size: 20}` |
+| `sensitive_domains` | (14.3) extra sensitive-domain patterns (defaults `core/browser/guard.py`: bank/payment/crypto/password manager/webmail/gov) |
+| `browser` | (14.3) `{channel: "auto"\|"chrome"\|"msedge", profile_dir: "memory/browser_profile", allowed_domains: [], allow_downloads: false, max_page_chars: 6000}` |
 
 ## Final handover (Phase 13.7)
 

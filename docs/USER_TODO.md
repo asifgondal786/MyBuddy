@@ -153,7 +153,7 @@ hain jo aap hi kar sakte ho. Ledger aakhri baar Phase 14.6 (final handover) par 
 - **Verify:** `python main.py "browser tabs dikhao"` ya `browser_open` ke baad page title login ke bajaye
   asli page dikhaye; `--doctor` ke **Browser (Phase 14.3)** section mein profile dir + channel dikhe.
 - **Blocks:** 14.3 ka kisi login-wali site par live use (bina login ke Buddy "login wall" par ruk jayega).
-- **Status:** open
+- **Status:** open (14.3 ka browser + `--browser-open` + profile folder ready; manual login aap hi kar sakte ho)
 
 ### T14 — VS Code companion extension install + reload (behtar)
 - **Kaam:** `vscode_companion/` folder wali chhoti read-only extension VS Code mein install karo aur window

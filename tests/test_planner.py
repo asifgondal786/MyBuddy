@@ -120,7 +120,7 @@ class TestRuleBrainPlan(Base):
 
     def test_project_start_then_browser(self):
         actions = self.brain.plan("demo chalao aur browser mein localhost:3000 kholo")
-        self.assertEqual([a.tool for a in actions], ["project_start", "open_url"])
+        self.assertEqual([a.tool for a in actions], ["project_start", "browser_open"])
         self.assertEqual(actions[1].args, {"url": "localhost:3000"})
 
     def test_single_part_still_one_action(self):

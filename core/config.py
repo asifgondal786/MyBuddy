@@ -105,6 +105,15 @@ DEFAULTS: dict[str, Any] = {
         "phrase_log_size": 20,
         "confirm_timeout": 8.0,
     },
+    # Phase 14.3: browser control (Playwright optional, installed Chrome/Edge channel, dedicated profile)
+    "sensitive_domains": [],  # extra deny-list patterns (defaults guard.py mein: bank/payment/password manager/email/gov)
+    "browser": {
+        "channel": "auto",  # auto = chrome phir msedge; ya "chrome" / "msedge"
+        "profile_dir": "memory/browser_profile",  # dedicated profile (git-ignored)
+        "allowed_domains": [],  # hamesha allowed domains (patterns); baqi session allow-list + confirm
+        "allow_downloads": False,
+        "max_page_chars": 6000,
+    },
 }
 
 

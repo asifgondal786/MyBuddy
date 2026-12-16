@@ -176,6 +176,18 @@ def _app_click(m, _t):
     return Action("app_click", {"app": prof.id, "name": _q(m.group("btn"))})
 
 
+_BROWSER_URL = (r"(?P<url>https?://\S+|(?:localhost|127\.0\.0\.1)(?::\d+)?(?:/\S*)?"
+                r"|[\w-]+(?:\.[\w-]+)+(?::\d+)?(?:/\S*)?)")
+
+
+def _browser_open(m, _t):
+    return Action("browser_open", {"url": _q(m.group("url"))})
+
+
+def _browser_type(m, _t):
+    return Action("browser_type", {"target": _q(m.group("target")), "text": _q(m.group("text"))})
+
+
 def _command(cmd: str) -> Action:
     """'chalao X' -> project ho to project_start, warna shell command."""
     proj = _project(cmd)
@@ -325,6 +337,25 @@ RULES: list[tuple[str, object]] = [
     (r"index se hatao (?P<path>.+)",
      lambda m, t: Action("index_forget", {"path": _q(m.group("path"))})),
 
+    # ---- browser control (Phase 14.3) ---- (app/screen/open rules se pehle)
+    (rf"browser (?:me(?:in)?\s+|par\s+)?{_BROWSER_URL} (?:kholo|khol do|open karo|open|jao|ja do)",
+     _browser_open),
+    (rf"browser (?:kholo|open karo|open) {_BROWSER_URL}", _browser_open),
+    (r"(?:browser )?(?:is |iss |current )?page (?:par|pe|se) ['\"]?(?P<text>[^'\"]+?)['\"]? "
+     r"(?:dhoondo|dhundo|find karo|search karo|khojo)",
+     lambda m, t: Action("browser_find", {"text": _q(m.group("text"))})),
+    (r"(?:browser )?(?:is |iss |current )?page (?:par |pe |se )?(?:padho|parho|read karo)|"
+     r"browser (?:ka )?(?:text|content) (?:padho|dikhao|batao)",
+     _opt("browser_read")),
+    (r"browser (?:ki )?tabs?(?: dikhao| batao| show)?|browser tab list", _opt("browser_tabs")),
+    (r"(?:browser|browser window) (?:band karo|band kar do|band|close karo|close)", _opt("browser_close")),
+    (r"(?:browser |is |iss )?page (?:par|pe) ['\"]?(?P<target>[^'\"]+?)['\"]? (?:button|btn|link)? ?"
+     r"(?:par|pe) click karo",
+     lambda m, t: Action("browser_click", {"target": _q(m.group("target"))})),
+    (r"(?:browser |is |iss )?page (?:par|pe) ['\"]?(?P<target>[^'\"]+?)['\"]? (?:field |box )?"
+     r"(?:me(?:in)?|par) type karo[:\s]+(?P<text>.+)",
+     _browser_type),
+
     # ---- app profiles (Phase 14.1) ---- (screen/windows rules se pehle)
     (r"(?:apps?|app profiles?) (?:ki )?list(?: dikhao| batao| show)?|apps? list|apps? dikhao|app profiles?",
      _opt("apps_list")),
@@ -368,7 +399,7 @@ RULES: list[tuple[str, object]] = [
 
     # ---- open (verb last / verb first) ----
     (r"(?:browser mein|browser me|browser) (?:kholo|open) (?P<target>.+)",
-     lambda m, t: Action("open_url", {"url": _q(m.group("target"))})),
+     lambda m, t: Action("browser_open", {"url": _q(m.group("target"))})),
     (r"(?:file|folder|dir|directory) (?:kholo|khol do|open) (?P<target>.+)",
      lambda m, t: _open(m.group("target"))),
     (r"(?P<target>.+?) (?:kholo|khol do|open karo|open kar|open)",

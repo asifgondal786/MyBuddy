@@ -8,6 +8,7 @@ Desktop se kholna ho to "Buddy.bat" par double-click karo.
   python main.py --console            -> terminal standby (mic + type)
   python main.py --mic                -> mic test: level meter + bolo, jo samjha wo dikhata hai
   python main.py --mic --calibrate    -> bol kar calibration; proposal memory/mic_tuning.json (config khud nahi badalta)
+  python main.py --browser-open URL   -> controlled browser (Chrome/Edge) mein URL kholo (visible window; login T13)
   python main.py --doctor             -> poora setup check (mic, brain, tray, memory)
   python main.py --probe              -> Eyes probe: UIA / OCR / keyboard layer kaun chalti hai
   python main.py --probe --vscode-tree-> probe + VS Code ke UIA tree mein chat panel ke naam dikhte hain?
@@ -110,6 +111,18 @@ def main(argv: list[str]) -> int:
         setup_logging()
         registry.discover()
         return mic_test(calibrate="--calibrate" in argv[1:])
+    if argv and argv[0] == "--browser-open":
+        if len(argv) < 2:
+            print("URL do: py -3.11 main.py --browser-open https://example.com")
+            return 2
+        from core.executor import execute
+        from core.models import Action
+
+        setup_logging()
+        registry.discover()
+        res = execute(Action("browser_open", {"url": argv[1]}), confirm=lambda t, a, r: True)
+        show(res)
+        return 0 if res.ok else 1
     if argv == ["--doctor"]:
         from ui.doctor import doctor
 

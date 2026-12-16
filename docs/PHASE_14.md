@@ -11,7 +11,7 @@ sirf user kar sakta hai wo `docs/USER_TODO.md` (T1–T17) mein.
 | 14.0 | Audit + housekeeping: hotkey fix (T2), `index_roots` + `index_build` (T9), ask/deny-only `approval_rules.json` (T7), `core/ledger.py`, doctor "Ab kya karna baqi hai" + Ollama message | **ho gaya** |
 | 14.1 | App profiles (`apps.json`, `core/apps.py`, `core/app_scan.py`, `tools/apps.py`, RuleBrain routing, doctor Apps section) | **ho gaya** |
 | 14.2 | Voice/mic tuning (`voice/`): wake aliases, fuzzy, threshold, calibration (`--mic --calibrate`), spoken confirm, push-to-talk | **ho gaya** |
-| 14.3 | Browser control (`core/browser/`, `tools/browser.py`) via Playwright optional (installed Chrome/Edge channel), dedicated profile, deny-list, fake backend tests | pending |
+| 14.3 | Browser control (`core/browser/`, `tools/browser.py`) via Playwright optional (installed Chrome/Edge channel), dedicated profile, deny-list, fake backend tests | **ho gaya** |
 | 14.4 | VS Code companion extension (`vscode_companion/`) + `core/vscode_bridge.py` + `vscode_status/diagnostics/active_file` | pending |
 | 14.5 | Daily-driver extras: morning brief, error explainer, dev env doctor, scheduler/watcher, panel polish, session replay/undo | pending |
 | 14.6 | Hardening/handover: red-team, idle numbers, doctor sections, `docs/BUDDY_GUIDE_UR.md`, `dist/buddy_phase14.zip`, final report | pending |
@@ -199,3 +199,78 @@ handle_text/`_voice_confirm` (incl. stale payload drain)/`_dispatch` routing).
 Suite: **1276 OK (2 skipped)** (1180 → 1276, +96). Doctor: **Voice (Phase 14.2)** section live.
 
 **Ledger:** T16 status update — calibration mode + tuning file ready; bol kar calibration user ka kaam.
+
+---
+
+## Step 14.3 — Browser control (Playwright optional, Chrome/Edge channel)
+
+**Naye modules:**
+- **`core/browser/guard.py`** — pure safety: `normalize_url` (sirf http/https; javascript:/file:/data:/
+  ftp:/about:/chrome:/mailto: mana; bina scheme https; `localhost`/IP allowed; adhoora host refused),
+  `host_of`, `registrable_domain` (eTLD+1, co.uk/com.pk), `DEFAULT_SENSITIVE_DOMAINS` (29 patterns:
+  paypal/stripe/wise/payoneer, binance/coinbase/kraken/bitfinex/kucoin/metamask/blockchain, bitwarden/
+  lastpass/1password/dashlane/keepersecurity, gmail/outlook/yahoo/icloud/proton/zoho, *.gov/*.gov.*/*.mil,
+  *bank*, *wallet*) + config `sensitive_domains` (+ `browser.sensitive_domains`), `url_plan`
+  (ok/sensitive/allowed/needs_allow), session allow-list (`allow_domain`, `domain_allowed` +
+  `browser.allowed_domains` patterns, `session_allowed`, `clear_session_allowed`), `looks_dangerous`
+  (submit/send/post/publish/buy/pay/checkout/order/delete/remove/login/sign in/sign up/register/transfer/
+  withdraw/subscribe/confirm/accept/allow/grant/authorize/pay now/buy now/place order/reset password...),
+  `element_danger` (password/otp/type=submit|image/label), `is_otp_field`, `login_wall`, `DATA_NOTE`.
+- **`core/browser/backend.py`** — `PlaywrightBackend`: sync Playwright ek dedicated worker thread mein
+  (queue + event), lazy import (idle RAM), `launch_persistent_context(profile_dir, channel, headless=False,
+  accept_downloads)` — channel auto → chrome phir msedge, koi `playwright install` nahi. Methods: `start`,
+  `info`, `open`, `read`, `find`, `inspect`, `click` (scroll + click se pehle info dobara verify; download
+  error → `download_blocked`), `type_text` (password/otp refuse + editable check + fill/type), `select`
+  (option label/value/index match), `screenshot` (PNG + width/height), `tabs`, `select_tab`, `close`.
+  `installed_channels()` (file check), `_INFO_JS` (label/aria/placeholder/name, password/otp flags,
+  visible/disabled/editable), `_OPTIONS_JS`.
+- **`core/browser/session.py`** — `BrowserSession`: lazy backend, `_preflight` (kill switch / paused guard
+  → refuse; `RateLimiter(40/min)` sirf mutating actions par), `_page_guard` (current page domain:
+  sensitive → refuse, nayi domain allow-list mein nahi → refuse), actions: `open` (plan → sensitive refuse
+  → backend → final URL ka domain allow, sensitive landing par warning; login wall hint), `read`
+  (max chars, truncation, DATA note ke liye text), `find` (flags: password/otp/danger/editable), `click`
+  (inspect → password/otp refuse → danger + target safe + confirm_danger false → `needs_confirm` bina
+  click; backend re-verify; download blocked; sensitive landing warning), `type_text` (inspect + backend
+  refuse; khali text error), `select`, `screenshot` (default save nahi; `save_path` sirf allowed folder,
+  warna error), `tabs` (+ select), `close` (allow-list clear; paused mein bhi chalta hai). Singleton
+  `get_session/set_session/reset_session`.
+- **`tools/browser.py`** — 9 tools (total **98 tools**): `browser_open` (risk_for: nayi domain → DANGEROUS,
+  allowed/sensitive/invalid → MEDIUM), `browser_read` (SAFE), `browser_find` (SAFE), `browser_click`
+  (MEDIUM; danger word ya `confirm_danger` → DANGEROUS; `needs_confirm`/`element`/`danger` data),
+  `browser_type` (MEDIUM), `browser_select` (MEDIUM), `browser_screenshot` (SAFE; `save_path` →
+  DANGEROUS + `write_paths` sandbox + `sandbox_exempt` khali par), `browser_tabs` (SAFE; `select>=0` →
+  MEDIUM), `browser_close` (SAFE).
+- **`main.py`** — `--browser-open URL` (visible window, T13 manual login ke liye).
+- **Config defaults:** `sensitive_domains: []`, `browser: {channel: "auto", profile_dir:
+  "memory/browser_profile", allowed_domains: [], allow_downloads: false, max_page_chars: 6000}`.
+- **`ui/doctor.py`** — **Browser (Phase 14.3)** section + `playwright` optional package entry.
+- **`brain/rule_brain.py`** — browser rules app/screen/open rules se pehle: "browser mein X kholo" /
+  "browser kholo URL" / "browser mein kholo X" → `browser_open` (purana open_url rule bhi ab browser_open),
+  "page padho" → `browser_read`, "is page par 'X' dhoondo" → `browser_find`, "is page par 'X' par click
+  karo" → `browser_click`, "page par Email field me type karo ..." → `browser_type`, "browser tabs" →
+  `browser_tabs`, "browser band karo" → `browser_close`. "google.com kholo" → `open_url` waisa hi.
+
+**Safety:** sensitive domains (default + config) refused (open + har action ka page guard); nayi website
+par pehli visit DANGEROUS confirm (domain args mein dikhta hai; deny → allow-list mein nahi jata); redirect
+sensitive par → warning + aage block; sirf http/https; dangerous element (label ya `type=submit`) confirm
+ke bagair click nahi (`confirm_danger=true` explicit confirm); password/OTP fields par typing/click kabhi
+nahi; login wall → user ko manual login (T13); downloads blocked default; rate limit 40/min; kill switch
+sab actions band; page content DATA; cookies/storage/localStorage kabhi read nahi; screenshot default save
+nahi, save allowed folder + confirm.
+
+**Demo (real, is PC par `py -3.11`, local `http://127.0.0.1` test page + Playwright 1.66.0 + Chrome):**
+`browser_open` (confirm new domain) → "Khula: Buddy Demo Page"; `browser_read` DATA text; `browser_find
+Hello` → 1 button "Say Hello"; `browser_type Email ali@example.com` → ok; `browser_type Password ...` →
+refused; `browser_select India Country` → ok; click "Say Hello" → read mein "Hello ali@example.com";
+click "Submit" → confirm DANGEROUS → read "submitted ok"; click "Page 2" → navigate → read "Page 2
+content here."; screenshot no-save (1280x720, 5566 bytes) + save (confirm) → file; tabs → 1 tab; PayPal
+open → sensitive refused; close → allow-list clear. Confirms sirf 3: open (new domain), Submit (danger),
+screenshot save. (Demo ke baad JS field-name fix: label/placeholder pehle, value nahi.)
+
+**Tests:** `tests/test_browser.py` **116 tests** (guard url/sensitive/allow-list/danger/otp/login/config,
+session open/read/find/click/type/select/screenshot/tabs/close/kill-switch/rate-limit/hostile-page,
+9 tools via executor with confirm + sandbox, RuleBrain phrases, doctor browser section, CLI flag).
+Suite: **1392 OK (2 skipped)** (1276 → 1392, +116). `tests/test_planner.py` ka browser expectation
+`open_url` → `browser_open` update hua (Phase 14.3 requirement).
+
+**Ledger:** T13 update — `--browser-open` + profile folder ready; manual login user ka kaam.

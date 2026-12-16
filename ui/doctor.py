@@ -236,6 +236,7 @@ OPTIONAL_PACKAGES = (
     ("watchdog", "watchdog", "file watcher (optional)"),
     ("pyperclip", "pyperclip", "clipboard fallback (13.5)"),
     ("rapidfuzz", "rapidfuzz", "fuzzy app/voice match (14.1, optional — difflib fallback)"),
+    ("playwright", "playwright", "browser control (14.3, optional — Chrome/Edge channel, koi download nahi)"),
 )
 
 
@@ -316,6 +317,51 @@ def voice_section() -> list[tuple[bool | None, str, str]]:
         rows.append((None, "mic tuning", f"proposal maujood — {tp} (config mein apply nahi hua)"))
     else:
         rows.append((None, "mic tuning", "koi proposal nahi — `--mic --calibrate` se banao"))
+    return rows
+
+
+def browser_section() -> list[tuple[bool | None, str, str]]:
+    """Browser (Phase 14.3): playwright, channels, profile, sensitive domains, session allow-list, downloads."""
+    from core.browser import guard
+    from core.browser.backend import installed_channels
+    from core.config import ROOT
+    from pathlib import Path
+
+    bc = guard.browser_config()
+    rows: list[tuple[bool | None, str, str]] = []
+    try:
+        from importlib import metadata
+
+        ver = metadata.version("playwright")
+        rows.append((True, "playwright", f"{ver} — Chrome/Edge channel (koi browser download nahi)"))
+    except Exception:
+        rows.append((None, "playwright (optional)",
+                     "nahi — `py -3.11 -m pip install playwright` (browser download nahi)"))
+    chans = installed_channels()
+    want = ["chrome", "msedge"] if bc["channel"] in ("auto", "", None) else [bc["channel"]]
+    usable = [c for c in want if c in chans]
+    if usable:
+        rows.append((True, "browser channel", f"{bc['channel']} → {', '.join(usable)}"))
+    else:
+        rows.append((None, "browser channel",
+                     f"{bc['channel']} — Chrome/Edge nahi mila ({', '.join(chans) or 'koi nahi'})"))
+    raw_pdir = Path(bc["profile_dir"])
+    pdir = raw_pdir if raw_pdir.is_absolute() else ROOT / raw_pdir
+    if pdir.exists():
+        rows.append((True, "browser profile", f"{pdir} (login yahin save — T13)"))
+    else:
+        rows.append((None, "browser profile", f"abhi nahi bana — pehli dafa khulne par banega ({pdir})"))
+    total = len(guard.config_sensitive())
+    extra = total - len(guard.DEFAULT_SENSITIVE_DOMAINS)
+    rows.append((True, "sensitive domains", f"{len(guard.DEFAULT_SENSITIVE_DOMAINS)} default"
+                 + (f" + {extra} config" if extra else "")
+                 + " — bank/payment/password manager/email/gov refused"))
+    allowed = guard.session_allowed()
+    rows.append((True, "session allow-list", (f"{len(allowed)}: " + ", ".join(allowed[:5]) + (" ..." if len(allowed) > 5 else ""))
+                 if allowed else "khali — nayi website confirm ke baad hi khulti hai"))
+    rows.append((True, "downloads", "allowed — browser.allow_downloads true"
+                 if bc["allow_downloads"] else "blocked (default) — browser.allow_downloads false"))
+    rows.append((True, "page read limit", f"max {bc['max_page_chars']} chars (DATA — hukm nahi)"))
     return rows
 
 
@@ -443,6 +489,13 @@ def doctor() -> int:
             _line(ok, label, detail)
     except Exception as e:  # apps toote to doctor na mare
         _line(False, "apps", f"{type(e).__name__}: {e}")
+
+    print("\nBrowser (Phase 14.3)")
+    try:
+        for ok, label, detail in browser_section():
+            _line(ok, label, detail)
+    except Exception as e:  # browser toote to doctor na mare
+        _line(False, "browser", f"{type(e).__name__}: {e}")
 
     print("\nApprovals (Phase 13.3)")
     try:
