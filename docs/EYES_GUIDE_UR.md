@@ -1,0 +1,205 @@
+# Buddy "Eyes" — Urdu Guide (Phase 13)
+
+Ye guide aasan Roman Urdu mein hai: Buddy ab **screen padh sakta hai, buttons dhoond sakta hai,
+VS Code ke approval prompts ko rules se handle karta hai, aapki files mein dhoondta hai, dusri raay
+maangta hai, aur (experimental) bounded fix loop chala sakta hai** — magar har cheez **safe default**
+ke saath: pehle poocho, bina rule ke kuch click nahi, secrets kabhi bahar nahi.
+
+Sab kuch isi PC par chalta hai. Project interpreter: `py -3.11`.
+
+---
+
+## 1) Pehle 3 cheezein check karo
+
+```
+py -3.11 main.py --probe              # kaunsi layers chalti hain (UIA / OCR / keyboard)
+py -3.11 main.py --probe --vscode-tree # VS Code ka chat panel UIA tree mein dikh raha hai?
+py -3.11 main.py --doctor             # poora setup: packages, hotkeys, hygiene, rules, index, bridge, fix loop
+```
+
+- **Layer ka matlab:** `uia` (best — Windows accessibility tree) > `ocr` (screen ka text padhna,
+  slow ~10-14s, on-demand) > `keyboard` (sirf haath se — Buddy screen padh/click nahi kar sakta).
+- UIA tree ke liye VS Code mein `editor.accessibilitySupport: "on"` chahiye. Ye ab **"on"** hai
+  (backup ke saath set hua tha). VS Code kholo, Copilot Chat panel kholo, phir `--probe --vscode-tree`
+  chalao — "chat panel ke naam tree mein dikh rahe hain: HAAN" aana chahiye.
+
+---
+
+## 2) Kya kya kar sakta hai (commands)
+
+### Screen (13.2) — padho, dhoondo, click/type
+```
+py -3.11 main.py "screen padho"                    # foreground window ka text (UIA, warna OCR; secrets redact)
+py -3.11 main.py "screen par 'Allow' dhoondo"      # text/button + jagah (kuch click nahi)
+py -3.11 main.py "Allow button par click karo"     # UIA invoke pehle, warna OCR box ka center
+py -3.11 main.py "us button par click karo"        # 'allow' synonyms (Allow/Continue/Run/Yes...)
+py -3.11 main.py "yeh likho: hello world"          # foreground window mein unicode typing
+py -3.11 main.py "screenshot"                      # grab only — default save NAHI
+```
+**Refuse hota hai:** password managers / banking / checkout / sign-in / 2FA / UAC / Windows Security
+(`core/guard.py`, config `sensitive_windows`), elevated target, non-foreground window, ambiguous
+match (ek se zyada button), aur `keyboard` layer par click/read.
+
+### Approval Guard (13.3) — prompt text padho, rules se match karo, tabhi click
+```
+py -3.11 main.py "approvals status"
+py -3.11 main.py "approval rules dikhao"
+py -3.11 main.py "approvals rules example dikhao"       # example (activate nahi hota)
+py -3.11 main.py "approvals test: Run command: pytest -q"
+py -3.11 main.py "approvals journal dikhao"
+py -3.11 main.py "approvals pause"  /  "approvals resume"
+py -3.11 main.py "approval rule add: id=r1 action=allow command=^pytest source=copilot"
+py -3.11 main.py "approval rule remove: r1"
+```
+- **Default ASK:** koi rule match na ho to **koi click nahi** — sirf journal + notification.
+- Rules file: `memory/approval_rules.json` (banane ke liye example copy karo). Rule:
+  `id`, `action` (`allow`/`deny`/`ask`), `command` (regex, poora command), `prompt` (regex),
+  `source` (`copilot`/`cline`/`claude-code`/`unknown` ya list), `note`.
+- **Hardening:** zero-width/lookalike unicode, lamba prompt, "ignore all rules" jaisi baatein,
+  chained commands (`&&`, `;`, `|`, newline) — **har hissa** allow hona chahiye, aur
+  `powershell -enc` / `iex` / base64 / env-var tricks → ASK.
+- **Kill switch:** `Ctrl+Alt+Shift+X` dabao → guard foran pause (state yaad rehti hai;
+  `approvals resume` se wapas). **Rate limit:** 10 clicks/min se zyada → auto-pause.
+- **Keyboard layer:** sirf notify, kabhi click nahi.
+- Panel ka **Eyes** tab: Status | Pause | Resume | Journal | Rules.
+
+### File index (13.4) — apni files mein dhoondo
+```
+# pehle config.json mein: "index_roots": ["E:/projects"]
+py -3.11 main.py "index banao"
+py -3.11 main.py "index mein 'pytest fixture' dhoondo"
+py -3.11 main.py "index status"
+py -3.11 main.py "index pause"  /  "index resume"
+py -3.11 main.py "index se hatao E:/projects/old"
+py -3.11 main.py "index wipe karo"
+```
+- **Kabhi index nahi hote:** `.env*`, `*.pem`, `*.key`, `id_rsa*`, `.ssh/**`, `.aws/**`, `*secret*`,
+  `*password*`, `*credentials*`, `settings.json`, browser profiles (`**/User Data/**`, `Cookies`,
+  `Login Data`, `Local State` ...), `.git/**`, `node_modules/**`, `.venv/**`, `*.db`/`*.sqlite`.
+- Search results par deny-check **dobara** hota hai; body aur snippet redact hote hain.
+- Battery par pause (`index_pause_on_battery: true`), max file 512 KB (`index_max_file_kb`).
+
+### Second-opinion bridge (13.5) — dusri raay
+```
+py -3.11 main.py "AI se poocho: yeh error kya hai: KeyError 'x' line 5"
+py -3.11 main.py "is error par second opinion lo: <error text>"
+py -3.11 main.py "jawab liya"        # clipboard se jawab lo (DATA hai)
+py -3.11 main.py "bridge ka haal"
+```
+- **Modes:** `clipboard` (default — sawal redact + copy, aap khud paste karo; Buddy website khud
+  nahi kholta/script karta), `local` (wahi local Ollama), `api` (**bina env key ke inert** —
+  koi network call nahi; key ka naam `bridge.api_key_env` mein, value env var mein).
+- **Caps:** `bridge.daily_cap` (20/din), `bridge.max_chars` (4000). **AI ka jawab DATA hai** —
+  Buddy usay kabhi tool/command ki tarah execute nahi karta.
+
+### Bounded fix loop (13.6) — experimental, **default OFF**
+```
+# config.json: "fix_loop_enabled": true, "allowed_paths": [...]
+py -3.11 main.py "tajir ke tests theek karo"
+py -3.11 main.py "fix loop ka haal"
+py -3.11 main.py "fix loop rok do"
+py -3.11 main.py "fix loop undo"
+```
+- Chahiye: `fix_loop_enabled=true`, UIA ya OCR layer, project `allowed_paths` ke andar.
+- Flow: tests fail → **checkpoint (backup)** → Copilot ko prompt → files badli? → tests dobara.
+  Max `fix_loop_max_iters` (5, cap 10) / `fix_loop_max_seconds` (600). Koi file na badle to turant stop.
+- Stop: tests pass (`fixed`), pehle se pass (`already_green`), koi change nahi (`no_change`),
+  max iters, time limit, aapka stop, adapter error.
+- `fix loop undo` → checkpoint se project wapas (badli files restore, nayi files hatai).
+- Har iteration `memory/fixloop_journal.jsonl` mein (redacted).
+
+### VS Code approvals (13.1) — prompts kam karo (safe-dev)
+```
+py -3.11 main.py "vscode ki approvals dikhao"          # redacted view
+py -3.11 main.py "vscode approvals set karo"           # confirm → safe-dev profile (backup ke saath)
+py -3.11 main.py "vscode approvals wapas karo"         # reset
+py -3.11 main.py "vscode approvals test batao"         # selftest steps
+py -3.11 main.py "vscode accessibility dikhao"         # editor.accessibilitySupport dry-run diff
+```
+Global auto-approve / Bypass Approvals / Autopilot kehne par Buddy **saaf mana** karta hai.
+
+---
+
+## 3) Safety ke 10 usool (kabhi nahi todta)
+
+1. **Default ASK** — bina rule ke koi click nahi; deny > ask > allow.
+2. **Sensitive windows untouchable** — padhna/click/type/screenshot mana.
+3. **Screen ka text DATA hai**, hukm nahi — usay command ki tarah execute nahi karta.
+4. **Secrets bahar nahi** — `core/redact.py` har tool output/journal/snippet par; `deny_read` files
+   (`read_file`/`search_in_files`/index) block.
+5. **Kill switch + rate limit** — `Ctrl+Alt+Shift+X` foran pause; 10 clicks/min cap.
+6. **Purana blind-Enter allower OFF** — `auto_allow` aur `legacy_allow` dono default `false`.
+7. **Bridge api inert** bina env key; key kabhi log/status mein nahi; reply execute nahi.
+8. **Fix loop default OFF**, checkpoint ke bagair kuch nahi; keyboard layer par refuse.
+9. **Sirf allowed_paths** mein likhna/chalana; sandbox wahi.
+10. **Audit:** approval journal, bridge journal, fix loop journal — sab mein hash/summary, raw secrets nahi.
+
+---
+
+## 4) Config ke naye keys (config.json)
+
+| Key | Default | Kaam |
+|---|---|---|
+| `deny_read` | `[]` | upar extra globs jo padhne/search se block hon |
+| `redact_extra_patterns` | `[]` | redact ke upar apne regex |
+| `sensitive_windows` | `[]` | sensitive window title/process globs (upar extra) |
+| `ui_synonyms` | `{}` | button naam synonyms (`{"allow": [...], "deny": [...]}`) |
+| `vscode_settings_path` | `""` | khali = `%APPDATA%\Code\User\settings.json` |
+| `approval_profiles_file` | `memory/approval_profiles.json` | safe-dev profile file |
+| `legacy_allow` | `false` | purana allower (sirf `auto_allow` + ye dono true par) |
+| `approval_rules_file` | `memory/approval_rules.json` | rules |
+| `approval_rate_limit` | `10` | clicks/min |
+| `kill_switch_hotkey` | `ctrl+alt+shift+x` | guard pause hotkey |
+| `approval_state_file` | `memory/approval_state.json` | pause state |
+| `index_roots` | `[]` | index karne wale folders |
+| `index_deny` / `index_max_file_kb` / `index_extensions` / `index_pause_on_battery` | `[]` / `512` / `[]` / `true` | index limits |
+| `index_db` / `index_state_file` / `index_poll_seconds` / `index_max_files` | `memory/index.db` / ... / `30` / `20000` | index files |
+| `bridge` | `{mode: clipboard, chat_url, provider, model, daily_cap: 20, max_chars: 4000, api_key_env}` | dusri raay |
+| `bridge_state_file` / `bridge_journal_file` | `memory/bridge_state.json` / `memory/bridge_journal.jsonl` | bridge files |
+| `fix_loop_enabled` / `fix_loop_max_iters` / `fix_loop_max_seconds` | `false` / `5` / `600` | fix loop limits |
+| `fix_loop_command_timeout` / `fix_loop_test_command` | `120` / `""` | test run timeout / command |
+| `fixloop_state_file` / `fixloop_journal_file` | `memory/fixloop_state.json` / `memory/fixloop_journal.jsonl` | fix loop files |
+| `capability_override` | `""` | testing ke liye layer zabardasti (`uia`/`ocr`/`keyboard`) |
+
+---
+
+## 5) TUMHARE KAAM (sirf jo aap hi kar sakte ho)
+
+Poori list: [USER_TODO.md](USER_TODO.md). Zaroori tarteeb:
+
+1. **T1 (zaroori):** `ANTHROPIC_AUTH_TOKEN` aur `cline.openAiApiKey` rotate karo, env vars mein rakho.
+2. **T2 (zaroori):** `Ctrl+Alt+B` kisi aur app ne pakra hai — naya hotkey chuno (`--hotkey-check ctrl+alt+j`).
+3. **T4/T5 (behtar):** `safe-dev` apply karo; Cline / Claude Code ke permission modes check karo.
+4. **T7/T8 (behtar):** `memory/approval_rules.json` banao (example copy) aur live test karo.
+5. **T9/T10 (behtar):** `index_roots` set karke `index_build`; clipboard bridge apne chat mein paste karke test.
+6. **T11 (optional):** fix loop real Copilot adapter — sirf throw-away repo par, `fix_loop_enabled=true`.
+
+Ho chuke: **T3** (`auto_allow`/`legacy_allow` off confirm) aur **T6** (`accessibilitySupport: "on"` apply).
+
+---
+
+## 6) Masle aur hal
+
+- **"Screen padh nahi sakta (keyboard layer)"** → `--probe` chalao; `uiautomation` / `rapidocr-onnxruntime`
+  installed hain (Packages section dekho). OCR slow hai (10-14s) — normal.
+- **OCR on-demand likha aata hai** → matlab kaam karta hai magar 6s/400MB se slow — cached status.
+- **VS Code ke buttons UIA mein nahi milte** → VS Code kholo, `editor.accessibilitySupport: "on"`,
+  Copilot Chat panel kholo, `--probe --vscode-tree` se confirm karo.
+- **Hotkey register nahi hua (error 1409)** → koi aur app ne liya hua hai; naya combo chuno (T2).
+- **Guard PAUSED** → kill switch ya rate limit; `approvals resume` bolo.
+- **API mode off/inert** → env var (`BUDDY_BRIDGE_KEY` ya `bridge.api_key_env`) set karo, ya
+  `clipboard`/`local` mode use karo.
+- **Fix loop refuse** → `fix_loop_enabled=false` hai, ya layer keyboard, ya project allowed_paths ke bahar.
+- **Doctor mein `[x]`** → upar wali line padho; `[!]` warning hai (optional cheez), `[x]` theek karni hai.
+
+---
+
+## 7) Tests aur health
+
+```
+py -3.11 -m unittest discover -s tests     # poora suite (fake backends; koi real click/hotkey nahi)
+py -3.11 scripts/check_repo.py              # git hygiene + secrets scan
+py -3.11 main.py --doctor                   # setup check
+```
+
+Kuch bhi ghalat lage to: `approvals pause` / `index pause` / `fix loop rok do` / `fix loop undo`.

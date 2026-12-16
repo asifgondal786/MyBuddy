@@ -156,6 +156,40 @@ def _preview(text: str) -> None:
 
 
 # ---------- doctor ----------
+OPTIONAL_PACKAGES = (
+    ("uiautomation", "uiautomation", "UIA reader (13.2)"),
+    ("rapidocr_onnxruntime", "rapidocr-onnxruntime", "OCR reader (13.2)"),
+    ("onnxruntime", "onnxruntime", "OCR runtime"),
+    ("PIL", "pillow", "screenshots / OCR capture"),
+    ("psutil", "psutil", "battery pause (13.4)"),
+    ("watchdog", "watchdog", "file watcher (optional)"),
+    ("pyperclip", "pyperclip", "clipboard fallback (13.5)"),
+)
+
+
+def optional_packages() -> list[tuple[bool | None, str, str]]:
+    """Optional packages ki list: (installed?, label, detail). Missing = warning, error nahi."""
+    out: list[tuple[bool | None, str, str]] = []
+    try:
+        from importlib import metadata
+    except ImportError:  # pragma: no cover
+        metadata = None  # type: ignore
+    for mod, dist, note in OPTIONAL_PACKAGES:
+        try:
+            __import__(mod)
+        except Exception:
+            out.append((None, f"{dist} (optional)", f"nahi — {note}"))
+            continue
+        ver = ""
+        if metadata is not None:
+            try:
+                ver = metadata.version(dist)
+            except Exception:
+                ver = ""
+        out.append((True, dist, (ver + " — " if ver else "") + note))
+    return out
+
+
 def _line(ok: bool | None, label: str, detail: str = "") -> None:
     mark = "[ok]  " if ok else ("[!]   " if ok is None else "[x]   ")
     print(f"  {mark}{label:<26}{detail}")
@@ -175,6 +209,10 @@ def doctor() -> int:
         _line(True, "tkinter (window)", "mojood")
     except ImportError:
         _line(None, "tkinter (window)", "nahi — sirf --console chalega")
+
+    print("\nPackages (optional)")
+    for ok, label, detail in optional_packages():
+        _line(ok, label, detail)
 
     print("\nBrain")
     kind = str(cfg.get("brain", "rule"))

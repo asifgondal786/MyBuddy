@@ -197,11 +197,12 @@ RULES: list[tuple[str, object]] = [
      _opt("vscode_approvals_reset")),
     (r"(?:vscode )?approvals? (?:ka )?(?:selftest|test) (?:batao|dikhao|chalao)|vscode approvals test",
      _opt("vscode_approvals_selftest")),
-    (r"(?:vscode|vs code|code) (?:me(?:in)? )?(?:sab|sari|saari|global|poori|all)(?: kuch)?"
-     r"(?: commands| tools| cheezein)? (?:auto[- ]?approve|approve)(?: kar do| kardo| karo| on karo| chalu karo)?",
+    (r"(?:(?:vscode|vs code|code) (?:me(?:in)? )?)?(?:sab|sari|saari|global|poori|all)(?: kuch)?"
+     r"(?: commands| tools| cheezein)? (?:auto[- ]?approve|approve)"
+     r"(?: kar do| kardo| karo| on karo| chalu karo| laga do| lagao| set karo)?",
      lambda m, t: Action("say", {"text": VSCODE_REFUSAL})),
     (r"(?:(?:vscode|vs code|code) (?:me(?:in)? )?)?(?:bypass approvals?|autopilot)"
-     r"(?: on karo| chalu karo| chalao| lagao| set karo| kar do)?",
+     r"(?: on karo| chalu karo| chalao| lagao| set karo| kar do| karo| on)?",
      lambda m, t: Action("say", {"text": VSCODE_REFUSAL})),
 
     (r"(?:vscode )?accessibility(?: support)?(?: (?:ka )?(?:diff|preview|dry[- ]?run|on|set))?"

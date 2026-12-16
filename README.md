@@ -3,16 +3,17 @@
 Brain swappable hai, hands (tools) ready hain, yaaddasht hai, local LLM hai, ek jumle
 mein kai kaam chalte hain, waqt wale kaam (routines) hain, tray + global hotkey hai,
 mic test + apps control hai, **control panel** — saare features ek window se — aur
-**Phase 13 "Eyes"** chal rahi hai: `--probe` (kaunsi layer chalti hai: UIA / OCR /
+**Phase 13 "Eyes" mukammal (13.0–13.7)**: `--probe` (kaunsi layer chalti hai: UIA / OCR /
 keyboard), **13.1** VS Code approval settings tool (prompts kam karne ke liye, JSONC-safe
 edit + backup), **13.1b** readers on (`uiautomation` + `rapidocr-onnxruntime` project
-interpreter mein; OCR on-demand), aur **13.2** screen tools (`screen_read`, `screen_find`,
+interpreter mein; OCR on-demand), **13.2** screen tools (`screen_read`, `screen_find`,
 `screen_click`, `screen_type` — UIA/OCR layer, sensitive window refuse, default screenshot
 save nahi), **13.3** Approval Guard (prompt text padh kar rules se match, default ASK, rate
 limit, kill switch, journal, panel ka **Eyes** tab), **13.4** file index (SQLite FTS5 + LIKE
 fallback, incremental, deny-list, watcher), **13.5** second-opinion bridge (clipboard / local /
-api — reply DATA hai), aur **13.6** bounded Copilot fix loop (experimental, default OFF, checkpoint +
-undo). Jo kaam sirf aap kar sakte ho uska ledger:
+api — reply DATA hai), **13.6** bounded Copilot fix loop (experimental, default OFF, checkpoint +
+undo), aur **13.7** final hardening (red-team tests, doctor sections, guide, zip). Urdu guide:
+[docs/EYES_GUIDE_UR.md](docs/EYES_GUIDE_UR.md). Jo kaam sirf aap kar sakte ho uska ledger:
 [docs/USER_TODO.md](docs/USER_TODO.md). Poora plan: [docs/PHASE_13.md](docs/PHASE_13.md).
 Core ke liye **koi pip package zaroori nahi** (sirf Python 3.10+).
 
@@ -93,7 +94,7 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (982 tests)
+Tests: `python -m unittest discover -s tests -t .`  (1035 tests)
 
 ## Secrets, repo hygiene, hotkey conflict (Phase 13.0b)
 - **`core/redact.py`** — ek hi jagah secrets chhupana: tokens, `Bearer`, URL credentials,
@@ -576,12 +577,45 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)
 | `fixloop_state_file` | (13.6) state (default `memory/fixloop_state.json`) |
 | `fixloop_journal_file` | (13.6) journal (default `memory/fixloop_journal.jsonl`) |
 
-## Agla kaam
-- **Phase 13 "Eyes"** — 13.0 (probe), 13.0b (redaction/hygiene), 13.1 (VS Code approvals),
-  13.1b (readers), 13.2 (screen tools), 13.3 (Approval Guard), 13.4 (file index), 13.5
-  (second-opinion bridge) aur 13.6 (bounded fix loop) ho gaye; agla **13.7** final hardening
-  (red-team, doctor, guide, zip).
-  Plan: [docs/PHASE_13.md](docs/PHASE_13.md).
+## Final handover (Phase 13.7)
+
+**Phase 13 "Eyes" mukammal** — 13.0 se 13.7 tak sab steps ho gaye. Urdu guide (Roman):
+[docs/EYES_GUIDE_UR.md](docs/EYES_GUIDE_UR.md). Tafseel + red-team notes:
+[docs/PHASE_13.md](docs/PHASE_13.md). Aapke bache hue kaam: [docs/USER_TODO.md](docs/USER_TODO.md).
+
+**Doctor (`py -3.11 main.py --doctor`)** ab dikhata hai: Python, **Packages (optional)**,
+Brain, State, Window (tray + hotkey), Repo (git hygiene + secrets scan), **Eyes** (layers),
+**Approvals** (auto_allow, legacy_allow, rules lint, guard state, kill switch hotkey),
+**Index** (roots, db, FTS5/LIKE, state), **Bridge** (mode, ready/inert, cap usage, key present),
+**Fix loop** (enabled, layer, state + checkpoint), Voice.
+Is PC par abhi doctor ke 2 `[x]`: **hotkey Ctrl+Alt+B** kisi aur app ne pakra hua hai (T2) —
+aur `[!]` warnings: ollama band (rules se chalega), OCR on-demand (cached), index roots khali (T9).
+
+**Idle numbers (is PC par, `py -3.11`, measured 2026-12-16):** baseline interpreter RSS ~23 MB;
+`core` + 80 tools + RuleBrain import ~**250 ms / 28 MB RSS**; `ui.service` + `ui.panel` + `ui.doctor`
+import ~**295 ms / 32 MB RSS**; `--doctor` poora ~**5.7 s** (probe + speech engine ke saath).
+Koi background watcher import par start nahi hota — sirf service/panel chalne par (aur index
+watcher sirf jab `index_roots` set hon).
+
+**Red-team (13.7):** `tests/test_redteam.py` 53 tests — adversarial approval prompts (injection,
+zero-width/lookalike, chained commands, encoded/powershell/iex/base64/env tricks, multi-line
+"Run command:"), sensitive windows, elevated target, deny_read, index planted secrets + stale
+rows, bridge inert/redaction/cap, fix loop refuse/no-execute/undo, VS Code refusal + dry-run +
+tampered profile. Red-team ne 3 asli gaps pakre aur fix hue: (1) multi-line prompt ki doosri
+"Run command:" line ab extract hoti hai (pehle chhup jati thi), (2) broad allow rules ka lint
+(`broad_reason`) ab lagta hai, (3) "global auto approve karo" / "bypass approvals karo" jaise
+refusal phrases ab bina "vscode" prefix ke bhi refuse hote hain.
+
+**Dist:** `dist/buddy_phase13.zip` — sirf git-tracked files (code, tests, docs, example rules);
+koi `memory/` runtime file, `logs/`, `backups/`, `config.json`, `.git`, DB ya secret nahi.
+
+**Aapke open items (priority order):** T1 secrets rotate (zaroori) · T2 hotkey conflict
+(zaroori) · T4 safe-dev apply · T5 Cline/Claude Code modes · T7 approval rules banao · T8 live
+guard test · T9 index_roots + index_build · T10 clipboard bridge apne chat mein test · T11 fix
+loop real Copilot adapter (optional). Ho chuke: T3, T6. Har item ka copy-paste steps
+[docs/USER_TODO.md](docs/USER_TODO.md) mein hai.
+
+## Agla kaam (Phase 14 ideas)
 - **Voice behtar karna**: abhi Windows Speech (SAPI) hai — sirf en-US, aur shor mein
   galat sun leta hai. Agla qadam: wake word ko zyada naam se pehchanna ("buddy", "badi",
   "body") aur confidence ke hisab se shor ko chhorna.

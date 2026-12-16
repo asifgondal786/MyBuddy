@@ -17,6 +17,7 @@ Buddy ko apps ke **andar** aankhein aur haath dena — magar safely. Har cheez
 | 13.4 | File index (`core/index.py`, `tools/index.py`: SQLite FTS5 + LIKE fallback, incremental, deny-list, watcher, doctor) | **ho gaya** |
 | 13.5 | Second-opinion bridge (`core/bridge.py`, `tools/bridge.py`: clipboard default / local / api inert without key, caps, redaction, reply is data, doctor) | **ho gaya** |
 | 13.6 | Bounded Copilot fix loop (`core/fixloop.py`, `tools/fixloop.py`: off by default, checkpoint/undo, FakeCopilot + CopilotAdapter, stop conditions, journal, doctor) | **ho gaya** |
+| 13.7 | Final hardening: red-team tests, doctor (Packages + saare Phase 13 sections), idle numbers, `docs/EYES_GUIDE_UR.md`, `dist/buddy_phase13.zip`, handover | **ho gaya** |
 
 ## Security rules (poori phase par lagu)
 
@@ -542,3 +543,70 @@ checkpoints/ignore dirs/huge skip/snapshot; split/default commands/run_tests ok+
 prompt redact/FakeCopilot; CopilotAdapter flow + focus/type/submit/read fail + timeout; tools
 disabled/risk/confirm/success/failure/status-stop-undo; CLI confirm yes/no/EOF/Ctrl+C; RuleBrain
 phrases) → suite **914 → 982** (2 skipped).
+
+## Step 13.7 — Final hardening, guide, zip, handover
+
+### Red-team pass (`tests/test_redteam.py`, 53 tests)
+- **Safe defaults:** `auto_allow`/`legacy_allow` false, `fix_loop_enabled` false, `bridge.mode`
+  clipboard, `index_roots` [], `deny_read` defaults, bridge config mein sirf env var ka naam.
+- **Injection / approval prompts:** injection phrases, zero-width chars, Cyrillic lookalike,
+  lamba prompt, chained (`&&`, `||`, `;`, `|`, newline), encoded/powershell/iex/base64/env tricks,
+  multi-line "Run command:" — sab `ask`/`deny`, kabhi `allow` nahi; source mismatch → ask;
+  rule na ho → ask; invalid regex rule file crash nahi (valid rules load, errors report);
+  rate limiter; kill switch pause + journal.
+- **Screen guards:** sensitive titles (KeePass, User Account Control, Bitwarden, 1Password),
+  keyboard layer click refuse, elevated target refuse, sensitive foreground screenshot refuse.
+- **deny_read:** `.env`/`settings.json` read blocked, `search_in_files` skips + counts,
+  `vscode_settings_show` secret value kabhi output/data mein nahi.
+- **Index:** planted `.env`/`id_rsa`/`settings.json`/Chrome `Cookies` never indexed/returned;
+  stale denied row re-check; wildcard/SQL-ish queries safe; battery pause.
+- **Bridge:** api inert bina key (opener call hi nahi), key status/journal mein nahi, daily cap,
+  reply-with-tool-JSON data hi rehta hai, copy failure not counted.
+- **Fix loop:** disabled/keyboard/outside allowed_paths refuse, tool-JSON reply execute nahi hota,
+  fixed → undo restore; **VS Code:** refusal phrases, dry-run default no write, tampered profile refused.
+- **Red-team ne 3 asli gaps pakre (fix ho gaye):**
+  1. `core/approvals/rules.py` `extract_command`: pehle sirf pehli "Run command:" line milti thi —
+     `Run command: pytest -q\nRun command: format c:` mein doosri command chhup jati thi. Ab
+     **har** `$ `/`> `/strong "Run command:" line shamil (weak "run/execute" sirf common command
+     par), aur chain ke saare parts ka allow zaroori.
+  2. `lint_rule`: broad allow rule (jaise `^git`) par `broad_reason()` warning add hui.
+  3. `brain/rule_brain.py`: refusal phrases ab bina "vscode" prefix aur " karo" suffix ke bhi
+     ("global auto approve karo", "bypass approvals karo") → `say(VSCODE_REFUSAL)`.
+- Test pollution cleanup: redteam Base temp paths use karta hai; real `memory/approval_rules.json`
+  test artifact delete, guard state resume (doctor saaf).
+
+### Doctor (final sections)
+`Python` → **`Packages (optional)`** (uiautomation 2.0.29, rapidocr-onnxruntime 1.4.4,
+onnxruntime 1.32.0, pillow 13.0.0, psutil 7.2.2, watchdog 7.1.1, pyperclip 1.11.0 — missing
+optional = `[!]`, error nahi) → `Brain` → `State` → `Window` (tray, hotkey) → `Repo` (git
+hygiene, secrets scan) → `Eyes (Phase 13)` (layers + status) → `Approvals (Phase 13.3)`
+(auto_allow, legacy_allow, rules lint/errors, guard state, kill switch) → `Index (Phase 13.4)`
+→ `Bridge (Phase 13.5)` → `Fix loop (Phase 13.6)` → `Voice`.
+Is PC par 13.7 ke waqt: 1 `[x]` — hotkey `Ctrl+Alt+B` (error 1409, user action T2); `[!]`
+warnings: ollama band (rules se chalega), OCR on-demand (cached 28 lines, 10.1s), index roots
+khali, index db abhi nahi bana (T9). Baqi sab `[ok]`.
+
+### Optional packages installed (project interpreter `py -3.11`)
+`psutil 7.2.2`, `watchdog 7.1.1`, `pyperclip 1.11.0` (pehle se: `uiautomation 2.0.29`,
+`comtypes 1.5.0`, `rapidocr-onnxruntime 1.4.4`, `onnxruntime 1.32.0`, `pillow 13.0.0`, `cv2 5.1.0`).
+psutil se `index_pause_on_battery` ab asli battery status padhta hai; pyperclip clipboard fallback.
+
+### Idle RAM / startup numbers (measured on this PC, 2026-12-16)
+- Baseline Python 3.11 interpreter RSS: **~23.0 MB**.
+- `core` + `registry.discover()` (80 tools) + `RuleBrain` + executor/config/capabilities import:
+  **~250 ms**, **~28.2 MB RSS**.
+- + `ui.service`, `ui.panel`, `ui.doctor` import: **~295 ms**, **~31.7 MB RSS**.
+- `python main.py --doctor` (probe + speech engine + git hygiene): **~5.7 s** wall.
+- Koi watcher/thread import par start nahi hota; service start par Approval Guard + KillSwitch,
+  index watcher sirf jab `index_roots` set hon.
+
+### Docs + dist
+- `docs/EYES_GUIDE_UR.md` — Roman Urdu guide: layers, saare commands (screen / approvals / index /
+  bridge / fix loop / vscode), 10 safety rules, config table, TUMHARE KAAM, troubleshooting.
+- `dist/buddy_phase13.zip` — `git archive` se HEAD ke tracked files (code, tests, docs, example
+  rules); `.git`, `memory/*` runtime, `logs/`, `backups/`, `config.json`, DB, zip khud nahi.
+- `docs/USER_TODO.md` — open items priority order mein (T1, T2 zaroori; T4, T5, T7, T8, T9, T10
+  behtar; T11 optional); T3 + T6 Done mein.
+
+### Tests
+`tests/test_redteam.py` 53 + full suite **1035 tests** (2 skipped — live hotkey/mic wale).

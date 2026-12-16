@@ -5,6 +5,9 @@ Yeh ledger har step ke saath update hota hai. Har item mein: **kaam**, **kyun**,
 
 Priority: `zaroori` > `behtar` > `optional`. Jo ho jaye use "Done" mein bhej diya jata hai.
 
+Phase 13 (13.0–13.7) mukammal — 13.7 final handover ho gaya. Neeche **sirf wo kaam** hain jo aap hi
+kar sakte ho, priority ke hisab se (`zaroori` > `behtar` > `optional`).
+
 ## Open items
 
 ### T1 — Secrets rotate karo (zaroori)
@@ -33,18 +36,8 @@ Priority: `zaroori` > `behtar` > `optional`. Jo ho jaye use "Done" mein bhej diy
   `Ctrl+Alt+B` pakre hue hai usay band karo.
 - **Verify:** `python main.py --doctor` mein hotkey `[ok]`; `py -3.11 -m unittest tests.test_hotkey` mein
   2 skipped (hotkey-live) tests ab chalein.
-- **Blocks:** panel hotkey, kill-switch hotkey ka live test (13.3).
+- **Blocks:** panel hotkey, kill-switch hotkey ka live test (13.3) — doctor abhi `[x] hotkey Ctrl+Alt+B ... error 1409` dikhata hai.
 - **Status:** open
-
-### T3 — `auto_allow` false hai ya nahi (zaroori)
-- **Kaam:** `config.json` mein `"auto_allow": false` confirm karo (legacy title-match + blind Enter wala allower
-  tab tak band rahe jab tak 13.3 Approval Guard na aa jaye).
-- **Kyun zaroori:** `auto_allow: true` ka matlab hai bina prompt padhe Enter — Phase 13 ke security model ke khilaf.
-- **Kaise:** `config.json` kholo → `"auto_allow": false`; `python main.py --doctor` ke **Approvals (Phase 13.3)**
-  section mein `auto_allow (legacy)` aur `legacy_allow` dono `off` dikhne chahiye.
-- **Verify:** `--doctor` mein dono `off` (abhi off hain — config default false, doctor check kar leta hai).
-- **Blocks:** 13.3 Approval Guard ka safe default.
-- **Status:** done (13.3 ke doctor check se confirm: dono off)
 
 ### T4 — `safe-dev` approvals apply karo (behtar)
 - **Kaam:** T1 ke baad `vscode approvals set karo` bolo (confirm karo), phir selftest steps follow karo.
@@ -67,17 +60,6 @@ Priority: `zaroori` > `behtar` > `optional`. Jo ho jaye use "Done" mein bhej diy
 - **Blocks:** 13.3 ke rules ka Cline/Claude Code ke liye sahi hona.
 - **Status:** open
 
-### T6 — `editor.accessibilitySupport: "on"` apply karo (behtar) — **DONE**
-- **Kaam:** `editor.accessibilitySupport` ko `"on"` karna (UIA tree ke liye).
-- **Kyun zaroori:** UIA tree (chat panel ke text + button naam) aksar tab tak nahi khulta jab tak accessibility
-  support "on" na ho.
-- **Kya hua:** user ke kehne par Buddy ne 2026-12-16 ko apply kiya — sirf ek key badli (JSONC-safe,
-  CRLF/indent preserve), byte-identical backup: `backups/20261216_165348_472300_settings.json`.
-  Verify: `python main.py --probe` → `accessibilitySupport: on — tree khula hai`.
-- **Baqi (user):** VS Code kholo → Copilot Chat panel kholo → `python main.py --probe --vscode-tree`
-  chalao; output mein "chat panel ke naam tree mein dikh rahe hain: HAAN" aaye to confirm.
-- **Status:** done (apply ho gaya; live tree check VS Code khulne par)
-
 ### T7 — Approval rules review + `approval_rules.json` banao (behtar)
 - **Kaam:** 13.3 ke baad `memory/approval_rules.example.json` ko padho, apne hisab se `memory/approval_rules.json`
   banao (allow rules sirf un commands ke liye jin par aap bharosa karte ho), phir `approvals_resume` bolo.
@@ -91,7 +73,7 @@ Priority: `zaroori` > `behtar` > `optional`. Jo ho jaye use "Done" mein bhej diy
 - **Status:** open
 
 ### T8 — Approval Guard ka live test (behtar)
-- **Kaam:** 13.3 ke baad, T6 + T7 ke baad, Copilot se ek safe command chalwao (jaise `pytest`), phir journal dekho.
+- **Kaam:** T6 + T7 ke baad, Copilot se ek safe command chalwao (jaise `pytest`), phir journal dekho.
 - **Kyun zaroori:** asli prompt text aur UIA/OCR reading ka pehla live check.
 - **Kaise:** VS Code mein Copilot Chat → "run pytest" → `python main.py "approvals journal dikhao"`.
 - **Verify:** journal mein ek line ho: decision (`allow`/`ask`/`deny`), rule id, button, layer — koi secret value nahi.
@@ -110,7 +92,7 @@ Priority: `zaroori` > `behtar` > `optional`. Jo ho jaye use "Done" mein bhej diy
 - **Verify:** `.env` / `id_rsa` / `settings.json` / browser profile wali files kabhi results mein na aayein;
   `--doctor` ke **Index (Phase 13.4)** section mein roots + db dikhein.
 - **Blocks:** 13.4 ka live use; 13.5 bridge ka local context (agar aap chaho).
-- **Status:** open (13.4 ready hai; roots aap ko set karne hain)
+- **Status:** open (13.4 ready hai; `index_roots` khali hai — doctor `[!] index roots` dikhata hai)
 
 ### T10 — Clipboard bridge live test (behtar)
 - **Kaam:** `python main.py "AI se poocho: <apna sawal>"` chalao → clipboard par redacted sawal copy hoga;
@@ -144,8 +126,15 @@ Priority: `zaroori` > `behtar` > `optional`. Jo ho jaye use "Done" mein bhej diy
 - **Verify:** `memory/fixloop_journal.jsonl` mein start/iter/done lines; `fix_loop_undo` ke baad repo
   pehle jaisa; `--doctor` ke **Fix loop (Phase 13.6)** section mein state + checkpoint.
 - **Blocks:** kuch nahi (optional, experimental) — 13.7 final report ke baad bhi kar sakte ho.
-- **Status:** open (13.6 ready; default OFF — aap on karke try karo)
-
+- **Status:** open (13.6 ready; default OFF — aap on karke try karo; doctor `fix_loop_enabled: off` dikhata hai)
 
 ## Done
-(abhi kuch nahi — jo item verify ho jaye use yahan bhej diya jayega)
+
+### T3 — `auto_allow` / `legacy_allow` off confirm — **DONE**
+- **Kya hua:** `config.json` defaults aur doctor dono confirm karte hain: `auto_allow (legacy) off`,
+  `legacy_allow off`. Purana blind-Enter allower sirf `auto_allow` + `legacy_allow` dono true par chalta hai.
+
+### T6 — `editor.accessibilitySupport: "on"` — **DONE**
+- **Kya hua:** 2026-12-16 ko apply hua (sirf ek key, JSONC-safe, CRLF/indent preserve); byte-identical backup:
+  `backups/20261216_165348_472300_settings.json`. Verify: `--probe` → `accessibilitySupport: on — tree khula hai`.
+- **Baqi (user):** VS Code kholo → Copilot Chat panel → `--probe --vscode-tree` se "HAAN" confirm karo.

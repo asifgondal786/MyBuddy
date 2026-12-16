@@ -211,6 +211,10 @@ def lint_rule(rule: Rule) -> list[str]:
         out.append("prompt-only allow rule: is prompt ke saath koi bhi command allow ho jayegi")
     if rule.action == "deny" and rule.command and rule.command.strip() in (".*", ".+", "^.*$"):
         out.append("deny rule sab kuch deny karta hai")
+    if rule.action == "allow" and rule.command:
+        why = broad_reason(rule.command)
+        if why:
+            out.append(why)
     return out
 
 
@@ -304,13 +308,23 @@ def extract_command(text: str) -> str:
     if m and m.group(1).strip():
         return m.group(1).strip()[:sanitize.MAX_COMMAND_CHARS]
     lines = [ln.strip() for ln in clean.split("\n") if ln.strip()]
+    found: list[str] = []
     for ln in lines:
         if ln[:2] in ("$ ", "> "):
-            return ln[2:].strip()[:sanitize.MAX_COMMAND_CHARS]
-    for ln in lines:
-        m = re.match(r"^(?:run\s+command|execute\s+command|run|execute|command|cmd|chal(?:a)?o)\s*[:\-]?\s+(.+)$", ln, re.I)
+            rest = ln[2:].strip()
+            if rest:
+                found.append(rest)
+            continue
+        m = re.match(r"^(?:run\s+command|execute\s+command|command|cmd|chal(?:a)?o)\s*[:\-]?\s+(.+)$", ln, re.I)
+        if m and m.group(1).strip():
+            found.append(m.group(1).strip())  # strong prefix: "Run command: ..." (koi bhi command)
+            continue
+        m = re.match(r"^(?:run|execute)\s*[:\-]?\s+(.+)$", ln, re.I)
         if m and _first_tok(m.group(1)) in COMMON_COMMANDS:
-            return m.group(1).strip()[:sanitize.MAX_COMMAND_CHARS]
+            found.append(m.group(1).strip())
+    if found:
+        # har command line shamil — ek allowed command ke saath doosri chhupi command allow na ho jaye
+        return "\n".join(found)[:sanitize.MAX_COMMAND_CHARS]
     cmds = [ln for ln in lines if _first_tok(ln) in COMMON_COMMANDS]
     if cmds:
         return "\n".join(cmds)[:sanitize.MAX_COMMAND_CHARS]
