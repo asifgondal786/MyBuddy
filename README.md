@@ -94,7 +94,7 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (1680 tests — Phase 14.5 tak)
+Tests: `python -m unittest discover -s tests -t .`  (1724 tests — Phase 14.6 tak)
 
 ## Secrets, repo hygiene, hotkey conflict (Phase 13.0b)
 - **`core/redact.py`** — ek hi jagah secrets chhupana: tokens, `Bearer`, URL credentials,
@@ -783,11 +783,68 @@ guard test · T9 index_roots + index_build · T10 clipboard bridge apne chat mei
 loop real Copilot adapter (optional). Ho chuke: T3, T6. Har item ka copy-paste steps
 [docs/USER_TODO.md](docs/USER_TODO.md) mein hai.
 
-## Phase 14 ideas (jo ab steps ban rahe hain — dekho docs/PHASE_14.md)
-- **Voice behtar karna**: abhi Windows Speech (SAPI) hai — sirf en-US, aur shor mein
-  galat sun leta hai. Agla qadam: wake word ko zyada naam se pehchanna ("buddy", "badi",
-  "body") aur confidence ke hisab se shor ko chhorna.
-- **App profiles**: `apps.json` — "vscode" ka matlab `Code.exe` + uska folder, taake
-  "vscode kholo" theek jagah se khule aur "vscode pe jao" sahi window pakre.
-- **Panel**: Tools tab mein "Aakhri 5" (recent commands) aur routines ka "Edit" —
-  abhi naya routine banane ke liye purana hata kar dobara add karna parta hai.
+## Final handover (Phase 14.6)
+
+**Phase 14 "Daily driver" mukammal (bina API key, sab free/offline)** — 14.0 se 14.6 tak sab steps ho gaye.
+Ek page ka Roman Urdu guide: [docs/BUDDY_GUIDE_UR.md](docs/BUDDY_GUIDE_UR.md). Tafseel:
+[docs/PHASE_14.md](docs/PHASE_14.md) · Eyes/voice/browser/companion guide:
+[docs/EYES_GUIDE_UR.md](docs/EYES_GUIDE_UR.md) · VS Code companion: [docs/VSCODE_COMPANION.md](docs/VSCODE_COMPANION.md).
+
+**Kya bana (14.0–14.5):** ledger + doctor todo + rules (14.0); app profiles (14.1); voice tuning +
+push-to-talk (14.2); controlled browser via Playwright optional (14.3); VS Code companion read-only
+extension + 3 tools (14.4); morning brief, offline error explainer + seekhi fixes, dev environment
+doctor, scheduler jobs + file watcher (default OFF, risky policy gate), panel polish (Aakhri 5, Kill
+switch, ledger, routine Edit), session replay/undo (14.5). Tools total **115**; tests **1724**.
+
+**Doctor (`py -3.11 main.py --doctor`)** sections: Python, **Packages (optional)**, Brain, State,
+Window, Repo (secrets scan), **Eyes (Phase 13)**, **Apps (Phase 14.1)**, **Browser (Phase 14.3)**,
+**VS Code Companion (Phase 14.4)**, **Extras (Phase 14.5)**, **Approvals (Phase 13.3)**, **Index
+(Phase 13.4)**, **Bridge (Phase 13.5)**, **Fix loop (Phase 13.6)**, **Voice (Phase 14.2)**, aur
+aakhir mein **"Ab kya karna baqi hai"** (ledger se open items).
+
+**Idle numbers (is PC par, `py -3.11`, measured 2026-12-17):** baseline interpreter **23.0 MB** RSS;
+`core` + registry (115 tools) + RuleBrain **29.1 MB / ~203 ms**; `ui.service` + `ui.panel` + `ui.doctor`
+**30.7 MB / ~179 ms**; extras modules (brief/explain/devenv/jobs/watcher/replay + tools) **27.0 MB /
+~98 ms**; `ui.window` **30.5 MB / ~170 ms** — sab **80 MB se neeche**. Playwright, OCR/onnxruntime,
+index, watchdog, websockets, uiautomation, rapidfuzz, PIL import par **load nahi hote** (sirf core+tools
+psutil import karta hai — pehle se, process tracking ke liye). Koi background watcher import par start
+nahi hota; jobs/watcher sirf config enabled=true + service start par.
+
+**Red-team (14.6):** `tests/test_redteam14.py` **44 tests** (Phase 13.7 ke 53 ke upar) — data-as-
+instructions (explain/record_fix/diagnostics/brief), git_brief no-shell list args, devenv env values
+kabhi nahi (sirf naam, `.env` file ignore, extensions sirf naam, ports sirf owner name, koi install nahi),
+compound hidden risky job/watch reject, tampered jobs.json / watch_rules.json (policy off, empty
+allowed_tools, command swap) → file safe, corrupt JSON graceful, paused/kill switch jobs+watcher+run_job
+block, watcher pattern project se bahar nahi, replay backup abuse (index entry backup_dir ke bahar /
+victim khud backup) refuse, failed/non-file actions undo nahi, timeline secret redaction, companion
+unknown routes transport tak nahi jate, denied file selection/diagnostics hidden + redacted, oversized
+response error, browser bad schemes/sensitive/kill switch backend start se pehle, sensitive app ke saare
+actions refuse, routine update → risky run bhi cancel, doctor ke saare Phase 14 sections.
+
+**Dist:** `dist/buddy_phase14.zip` — sirf git-tracked files (code, tests, docs, examples, sanitized
+`config.json`; root `MyBuddy-phase14/`); koi runtime `memory/` file (sirf tracked examples), `logs/`,
+`backups/`, `.git`, DB ya secret nahi.
+
+**Aapke open items (priority order — poori tafseel [docs/USER_TODO.md](docs/USER_TODO.md) aur
+`--doctor` ke aakhri section mein):**
+
+| Priority | ID | Kaam (short) | Kaise (short) |
+|---|---|---|---|
+| zaroori | **T1** | Secrets rotate karo (`ANTHROPIC_AUTH_TOKEN`, `cline.openAiApiKey`) | providers par rotate → `setx` user env var → `settings.json` se hatao → `--doctor` Repo scan saaf |
+| behtar | **T4** | `safe-dev` approvals apply karo (T1 ke baad) | `python main.py "vscode approvals set karo"` → confirm → selftest steps |
+| behtar | **T5** | Cline / Claude Code permission modes check karo | un ki settings mein auto-approve / YOLO mode off confirm karo |
+| behtar | **T7** | `approval_rules.json` review + apni marzi se allow rules | `approvals rules dikhao` → `allow` rules sirf bharosemand commands ke liye → `approvals resume` |
+| behtar | **T8** | Approval Guard ka live test | VS Code + Copilot se `pytest` chalwao → `approvals journal dikhao` |
+| behtar | **T9** | `index_roots` review karo | `index status` → `config.json` roots check → `index banao` |
+| behtar | **T10** | Clipboard bridge live test | `AI se poocho: <sawal>` → chat mein paste → `jawab liya` → `bridge ka haal` |
+| behtar | **T12** | VS Code kholo + Copilot Chat + `--probe --vscode-tree` | VS Code mein Copilot Chat panel kholo, phir `python main.py --probe --vscode-tree` |
+| behtar | **T13** | Automation browser profile mein ek dafa manually login | `python main.py --browser-open <site>` → khud login karo (Buddy password nahi daalta) |
+| behtar | **T14** | VS Code companion extension install + reload | `vscode_companion/` ko `%USERPROFILE%\.vscode\extensions\buddy-local.buddy-companion-0.1.0\` copy → Reload Window → `vscode status` |
+| behtar | **T16** | Live mic calibration (bol kar) | `python main.py --mic --calibrate` → bolo → confirm |
+| behtar | **T17** | `apps.json` proposals review + sensitive apps mark | `apps ki list` → `memory/apps.json` mein `"sensitive": true` mark karo |
+| optional | **T11** | Fix loop real Copilot adapter (throw-away repo) | throw-away repo + `fix_loop_enabled: true` + Copilot Chat → `<project> ke tests theek karo` |
+| optional | **T15** | Ollama + chhota local model | Ollama install + model pull → `config.json` mein model set |
+
+Ho chuke: **T2** (hotkey), **T3** (auto_allow/legacy_allow off), **T6** (accessibility on).
+Scheduler/watcher default OFF hain — on karna aap ki config marzi hai (`scheduler.enabled` /
+`watcher.enabled`); risky jobs ke liye `scheduler.allow_dangerous: true` sirf aap set karein.

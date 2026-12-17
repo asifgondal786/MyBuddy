@@ -311,3 +311,14 @@ Kuch bhi ghalat lage to: `approvals pause` / `index pause` / `fix loop rok do` /
 - **Panel:** Home par **Aakhri 5**, **Ab kya karna baqi hai** (ledger), aur ek click **Kill switch**
   (sab auto behaviour foran band). Routines tab mein **Edit** → form mein badlo → **Save edit**.
 - **Doctor:** `python main.py --doctor` mein naya **Extras (Phase 14.5)** section.
+
+## 14) Phase 14.6 — handover (ek page ka guide + zip + numbers)
+
+- **Ek page ka guide:** `docs/BUDDY_GUIDE_UR.md` — chalana, roz-marra ke bol, safety ke 10 usool,
+  config keys, doctor sections, aap ke baqi kaam, tests.
+- **Zip:** `dist/buddy_phase14.zip` — sirf tracked code/docs (koi runtime memory/logs/config/secret nahi).
+- **Idle numbers:** `ui.service` + `ui.panel` + `ui.doctor` ~31 MB RSS / ~180 ms; extras ~27 MB / ~98 ms;
+  baseline 23 MB — sab 80 MB se neeche; Playwright/OCR/index/watchdog import par load nahi hote.
+- **Red-team:** `tests/test_redteam.py` (53) + `tests/test_redteam14.py` (44) = 97 tests; total 1724 tests OK.
+- **Aap ke baqi kaam:** `docs/USER_TODO.md` (T1 zaroori; T4, T5, T7, T8, T9, T10, T12, T13, T14, T16, T17
+  behtar; T11, T15 optional) — `--doctor` ke aakhri section mein bhi dikhte hain.

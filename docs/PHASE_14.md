@@ -14,7 +14,7 @@ sirf user kar sakta hai wo `docs/USER_TODO.md` (T1–T17) mein.
 | 14.3 | Browser control (`core/browser/`, `tools/browser.py`) via Playwright optional (installed Chrome/Edge channel), dedicated profile, deny-list, fake backend tests | **ho gaya** |
 | 14.4 | VS Code companion extension (`vscode_companion/`) + `core/vscode_bridge.py` + `vscode_status/diagnostics/active_file` | **ho gaya** |
 | 14.5 | Daily-driver extras: morning brief, error explainer, dev env doctor, scheduler/watcher, panel polish, session replay/undo | **ho gaya** |
-| 14.6 | Hardening/handover: red-team, idle numbers, doctor sections, `docs/BUDDY_GUIDE_UR.md`, `dist/buddy_phase14.zip`, final report | pending |
+| 14.6 | Hardening/handover: red-team, idle numbers, doctor sections, `docs/BUDDY_GUIDE_UR.md`, `dist/buddy_phase14.zip`, final report | **ho gaya** |
 
 ## Security rules (poori phase par lagu)
 
@@ -422,3 +422,70 @@ service wiring, panel Home/Kill switch/routine edit). Suite: **1680 tests — OK
 
 **Ledger:** koi open item change nahi (T1–T17 same; 14.5 mein koi naya user-only kaam nahi — scheduler/
 watcher on karna aap ki config marzi hai, default OFF).
+
+---
+
+## Step 14.6 — Hardening + handover (red-team, idle numbers, guide, zip, final report)
+
+**Kya banaya / badla:**
+
+- **`tests/test_redteam14.py`** (naya, 44 tests) — Phase 14 ke naye modules par adversarial tests:
+  - data-as-instructions: `explain_error` / `record_fix` / `vscode_diagnostics` mein injection text sirf
+    data rehta hai (koi file delete nahi, audit mein sirf wahi tool), `morning_brief` read-only,
+    `git_brief` list args (shell nahi), secret output/learned fixes mein redacted.
+  - `devenv`: env values kabhi report/text mein nahi (sirf naam), asli `.env` file ignore, extensions
+    sirf naam (version/platform nahi), ports sirf owner name (`cmdline` nahi padhta), koi install/upgrade
+    command nahi, disk report read-only.
+  - jobs: compound hidden risky (`… aur delete_file …`, `… then delete_file …`) reject; tampered
+    `jobs.json` (policy off / empty allowed_tools / command swap) → file safe; weird job id se path
+    escape nahi; corrupt JSON graceful; paused/kill switch → tick + `run_job` block.
+  - watcher: compound risky reject; tampered `watch_rules.json` command risky → run fail + file safe;
+    pattern project se bahar match nahi; corrupt JSON graceful; unknown command / missing project
+    reject; paused → tick block + pending clear.
+  - replay: backup index entry backup_dir ke bahar / victim khud → undo refuse; failed action /
+    non-file tool undo nahi; tampered audit path bina backup → kuch write nahi; timeline secret redacted;
+    undo sirf latest backup.
+  - companion: unknown routes transport tak nahi jate; denied file ka selection + diagnostics hidden,
+    messages redacted; oversized response error; injection diagnostic sirf data.
+  - browser/apps: `javascript:`/`file:`/`data:` refuse; sensitive site refuse; kill switch backend start
+    se pehle block; sensitive app ke saare actions (open/focus/close/type/click) refuse.
+  - routine update → risky command par run bhi cancel; invalid schedule reject.
+  - doctor ke saare Phase 14 sections source mein maujood.
+- **Idle RAM / startup numbers** (fresh subprocess per mode, `py -3.11`, 2026-12-17):
+  baseline interpreter **23.0 MB**; `core` + registry (115 tools) + RuleBrain **29.1 MB / 203 ms**;
+  `ui.service` + `ui.panel` + `ui.doctor` **30.7 MB / 179 ms**; extras modules + tools **27.0 MB / 98 ms**;
+  `ui.window` **30.5 MB / 170 ms**. Sab **< 80 MB**; Playwright/OCR/onnxruntime/index/watchdog/
+  websockets/uiautomation/rapidfuzz/PIL import par load nahi hote (core+tools ka psutil pehle se hai).
+- **`docs/BUDDY_GUIDE_UR.md`** (naya) — ek page ka Roman Urdu guide: chalana, roz-marra ke bol, safety
+  ke 10 usool, config keys, doctor sections, aap ke baqi kaam, tests/health + idle numbers.
+- **`dist/buddy_phase14.zip`** — sirf git-tracked files (root `MyBuddy-phase14/`, 172 files / 190
+  entries; `dist/` files nahi, empty `logs/`/`projects/`/`workspace/` dir entries); koi runtime `memory/`
+  file (sirf tracked examples), `logs/`, `backups/`, `.git`, DB ya secret nahi (tracked `config.json`
+  sanitized hai, phase13 zip ki tarah).
+- **Docs:** README (test count 1724, "Final handover (Phase 14.6)" + open items table), ye file
+  (14.6 section + table), EYES_GUIDE_UR §14.
+
+**Final test run:** `py -3.11 -m unittest discover -s tests -t .` → **1724 tests OK** (1680 + 44 red-team;
+`tests/test_redteam.py` 53 + `tests/test_redteam14.py` 44 = 97 red-team tests). `--doctor` exit 0, naya
+**Extras (Phase 14.5)** section + **"Ab kya karna baqi hai"** (14 open: zaroori 1, behtar 11, optional 2).
+`scripts/check_repo.py`: 172 tracked files, ignore list theek, tracked files mein secret-jaisa kuch nahi.
+
+**Aap ke open items (priority order — tafseel `docs/USER_TODO.md`):**
+1. **T1 (zaroori)** — Secrets rotate karo (`ANTHROPIC_AUTH_TOKEN`, `cline.openAiApiKey` → providers par
+   rotate, `setx` user env var, `settings.json` se hatao); verify `--doctor` Repo scan saaf.
+2. **T4 (behtar)** — `safe-dev` approvals apply (`vscode approvals set karo` → confirm → selftest).
+3. **T5 (behtar)** — Cline / Claude Code permission modes check (koi auto-approve/YOLO on na ho).
+4. **T7 (behtar)** — `approval_rules.json` review + apni marzi se allow rules → `approvals resume`.
+5. **T8 (behtar)** — Approval Guard live test (VS Code + Copilot `pytest` → `approvals journal dikhao`).
+6. **T9 (behtar)** — `index_roots` review + zaroorat par `index banao`.
+7. **T10 (behtar)** — Clipboard bridge live test (`AI se poocho: …` → paste → `jawab liya`).
+8. **T12 (behtar)** — VS Code + Copilot Chat + `--probe --vscode-tree`.
+9. **T13 (behtar)** — Automation browser profile mein ek dafa manually login.
+10. **T14 (behtar)** — VS Code companion extension install + reload (`docs/VSCODE_COMPANION.md`).
+11. **T16 (behtar)** — Live mic calibration (`--mic --calibrate`).
+12. **T17 (behtar)** — `apps.json` proposals review + sensitive apps mark.
+13. **T11 (optional)** — Fix loop real Copilot adapter (throw-away repo).
+14. **T15 (optional)** — Ollama + chhota local model.
+
+Done: T2, T3, T6. Scheduler/watcher default OFF — on karna aap ki config marzi hai; `scheduler.allow_dangerous`
+sirf aap set karein.
