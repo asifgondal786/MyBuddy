@@ -61,6 +61,36 @@ class RoutineAdd(Tool):
 
 
 @register
+class RoutineUpdate(Tool):
+    name = "routine_update"
+    description = ("Routine edit: command badlo, ya waqt (at HH:MM / every seconds) badlo. "
+                   "Jo field khali chhoro wo wahi rehta hai.")
+    risk_level = Risk.MEDIUM
+    args_schema = {
+        "name": arg("str", "Routine ka naam", required=True),
+        "command": arg("str", "Naya command (khali = na badlo)", default=""),
+        "at": arg("str", "Naya roz ka waqt HH:MM (khali = na badlo)", default=""),
+        "every": arg("int", "Naya har kitne second baad (0 = na badlo)", default=0),
+    }
+
+    def run(self, name, command="", at="", every=0):
+        kw: dict = {}
+        if str(command or "").strip():
+            kw["command"] = str(command)
+        if str(at or "").strip() or int(every or 0) > 0:
+            kw["at"] = str(at or "").strip() or None
+            kw["every"] = int(every) if int(every or 0) > 0 else None
+        if not kw:
+            return Result.failure("Kuch badalne ke liye naya command ya waqt do.")
+        try:
+            r = _store().update(name, **kw)
+        except ValueError as e:
+            return Result.failure(str(e))
+        return Result.success(f"Routine update ho gaya: {r.name} — {r.schedule_text()}\n  {r.command}",
+                              routine=r.to_dict())
+
+
+@register
 class RoutineRemove(Tool):
     name = "routine_remove"
     description = "Routine delete karta hai."

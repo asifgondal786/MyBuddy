@@ -239,6 +239,17 @@ def _routine_every(count: str, unit: str, command: str) -> Action:
     return Action("routine_add", {"command": _q(command), "every": secs})
 
 
+def _job_at(part: str, hour: str, minute: str | None, command: str) -> Action:
+    """'har subah 9 baje X' -> job_add at=09:00 (shaam ho to +12)."""
+    h = int(hour)
+    m = int(minute or 0)
+    if part.lower() in ("shaam", "sham") and h < 12:
+        h += 12
+    if not (0 <= h <= 23 and 0 <= m <= 59):
+        return Action("say", {"text": f"Waqt theek nahi lag raha: {hour}:{minute or '00'}"})
+    return Action("job_add", {"command": _q(command), "at": f"{h:02d}:{m:02d}"})
+
+
 # (regex, handler) — upar wale pehle chaltay hain. Poora match hona zaroori hai.
 RULES: list[tuple[str, object]] = [
     # ---- projects (Phase 2) ----
@@ -395,6 +406,55 @@ RULES: list[tuple[str, object]] = [
      lambda m, t: Action("screen_type", {"text": _q(m.group("text"))})),
     (r"(?:likho|type karo|type kar do) *[::] ?(?P<text>.+)",
      lambda m, t: Action("screen_type", {"text": _q(m.group("text"))})),
+
+    # ---- daily-driver extras (Phase 14.5) ---- (start/stop/routines rules se pehle)
+    (r"(?:subah|subha|morning|din) (?:ka |ki )?brief(?: dikhao| batao| show| do| de do)?|"
+     r"(?:aaj ka )?brief(?: dikhao| batao| show| do| de do)?|morning brief",
+     _opt("morning_brief")),
+    (r"(?:yeh |ye |is |iss )?(?:error|galti|exception|traceback) samjhao[:\s]+(?P<text>.+)",
+     lambda m, t: Action("explain_error", {"text": _q(m.group("text"))})),
+    (r"(?:clipboard|clip ?board) (?:ka |ki |se )?(?:error|galti)(?: ko)? "
+     r"(?:samjhao|samjha do|explain karo|batao|ka matlab (?:kya hai|batao))",
+     lambda m, t: Action("explain_error", {"source": "clipboard"})),
+    (r"(?:vscode|vs code|diagnostics) (?:ke |ki )?(?:errors?|galtiyan?|masail)(?: ko)? "
+     r"(?:samjhao|samjha do|explain karo|ka matlab (?:kya hai|batao))",
+     lambda m, t: Action("explain_error", {"source": "diagnostics"})),
+    (r"fix ?loop (?:ka |ki )?(?:error|galti)(?: ko)? (?:samjhao|samjha do|explain karo|batao)",
+     lambda m, t: Action("explain_error", {"source": "fixloop"})),
+    (r"(?:(?:yeh|ye|is|iss) )?(?:error|galti|exception|traceback)(?: ka matlab(?: kya hai| batao)?| kya hai|"
+     r" (?:ko )?(?:samjhao|samjha do|explain karo|batao)| samajh nahi aa raha(?: hai)?)?",
+     _opt("explain_error")),
+    (r"(?:yeh |ye |is )?(?:error |bug )?fix (?:ho gaya|hua|ho gai|ho gayi)[:,;\s-]+(?P<fix>.+)",
+     lambda m, t: Action("record_fix", {"fix": _q(m.group("fix"))})),
+    (r"(?:yeh fix yaad rakho|fix yaad rakho)[:\s]+(?P<fix>.+)",
+     lambda m, t: Action("record_fix", {"fix": _q(m.group("fix"))})),
+    (r"dev ?env(?: doctor)?(?: (?:check|dikhao|chalao|karo))?|"
+     r"(?:(?:dev(?:elopment)?|developer) )?(?:environment|env) doctor(?: (?:karo|chalao|dikhao|check))?|"
+     r"(?:(?:dev(?:elopment)?|developer) )?environment (?:check|report)(?: karo| dikhao| chalao)?|"
+     r"(?:(?:dev(?:elopment)?|developer) )?env check(?: karo| dikhao| chalao)?",
+     _opt("dev_env")),
+    (r"(?:har )?(?P<part>subah|subha|shaam|sham) (?P<h>\d{1,2})(?::(?P<m>\d{2}))? (?:baje|bajay) (?P<cmd>.+)",
+     lambda m, t: _job_at(m.group("part"), m.group("h"), m.group("m"), m.group("cmd"))),
+    (r"(?:job chalao|job run|scheduled job chalao) (?P<id>\S+)",
+     lambda m, t: Action("job_run", {"id": m.group("id").lower()})),
+    (r"(?:job hatao|job delete|job remove) (?P<id>\S+)",
+     lambda m, t: Action("job_remove", {"id": m.group("id").lower()})),
+    (r"(?:jobs?|scheduled jobs?|scheduler)(?: ki list| list| dikhao| batao| show| status)?",
+     _opt("job_list")),
+    (r"(?:(?P<proj>[\w.-]+) (?:ki |ke )?)?files? (?:badle to|change ho to|badalti hain to|badle|change ho) "
+     r"(?P<cmd>.+)",
+     lambda m, t: Action("watch_add", {"project": m.group("proj") or "", "command": _q(m.group("cmd"))})),
+    (r"(?:watch|watcher) (?:ki )?(?:list|rules)(?: dikhao| batao| show)?|watch list|watch rules|"
+     r"watch(?:er)? status",
+     _opt("watch_list")),
+    (r"(?:watch hatao|watch remove|watch rule hatao) (?P<id>\S+)",
+     lambda m, t: Action("watch_remove", {"id": m.group("id").lower()})),
+    (r"(?:session )?replay(?: dikhao| batao| show| chalao)?|timeline(?: dikhao| batao| show)?|"
+     r"(?:kya hua tha|kya kiya tha) (?:dikhao|timeline)|session (?:replay|timeline)",
+     _opt("replay")),
+    (r"(?:undo karo|undo kar do|last undo|undo last|aakhri file wapas lao|file wapas lao|wapas lao|undo)"
+     r"(?: (?P<path>\S+))?",
+     lambda m, t: Action("undo_action", {"path": m.group("path")} if m.group("path") else {})),
 
     # ---- eyes (Phase 13.0) ---- (start/stop se pehle, warna "probe chalao" app kholega)
     (r"(?:probe chalao|probe dikhao|eyes probe|eyes check(?: karo)?|dekhne wali layers? check karo)",

@@ -13,7 +13,7 @@ sirf user kar sakta hai wo `docs/USER_TODO.md` (T1–T17) mein.
 | 14.2 | Voice/mic tuning (`voice/`): wake aliases, fuzzy, threshold, calibration (`--mic --calibrate`), spoken confirm, push-to-talk | **ho gaya** |
 | 14.3 | Browser control (`core/browser/`, `tools/browser.py`) via Playwright optional (installed Chrome/Edge channel), dedicated profile, deny-list, fake backend tests | **ho gaya** |
 | 14.4 | VS Code companion extension (`vscode_companion/`) + `core/vscode_bridge.py` + `vscode_status/diagnostics/active_file` | **ho gaya** |
-| 14.5 | Daily-driver extras: morning brief, error explainer, dev env doctor, scheduler/watcher, panel polish, session replay/undo | pending |
+| 14.5 | Daily-driver extras: morning brief, error explainer, dev env doctor, scheduler/watcher, panel polish, session replay/undo | **ho gaya** |
 | 14.6 | Hardening/handover: red-team, idle numbers, doctor sections, `docs/BUDDY_GUIDE_UR.md`, `dist/buddy_phase14.zip`, final report | pending |
 
 ## Security rules (poori phase par lagu)
@@ -338,3 +338,87 @@ absent, source hint, doctor section, extension static safety + package.json + do
 Suite: **1482 OK (2 skipped)** (1392 → 1482, +90).
 
 **Ledger:** T14 status update — extension + bridge + docs ready; install/reload aap ke VS Code mein.
+
+---
+
+## Step 14.5 — Daily-driver extras (brief, error explainer, dev env doctor, jobs/watcher, panel, replay/undo)
+
+**Kya banaya / badla:**
+
+- **`core/brief.py`** (naya) — "subah ka brief": `brief_config()` (projects comma-string/list, include order
+  `projects, services, ledger, index`), `git_brief(path)` (branch, dirty, untracked, aakhri commit; timeout
+  5s; git repo na ho to `{}`), `morning_brief(now=None)` (projects + running services + failing tests
+  fix loop journal/failed routines se + ledger + index), `brief_text(data)` Roman Urdu lines.
+- **`core/explain.py`** (naya) — offline error explainer: 44 patterns (Python/JS/TS/Node/npm/Dart/Flutter/
+  Java/Rust/Git/HTTP/CORS/SSL/test/assert/traceback/generic; `Traceback` ho to aakhri line ka generic error
+  bhi), `extract_location` (aakhri Python frame, warna `file:line[:col]`, Dart `(line,col)`), `fix_key`
+  (numbers/hex normalize), `record_fix` / `load_fixes` (`error_fixes_file`, redacted, max 300; `hits`),
+  `last_error.txt` (fix yaad karte waqt error_text khali ho to aakhri samjhaya error), `explain_error`
+  (learned fixes + memory history + index similar files), `gather` sources (clipboard → diagnostics →
+  fixloop auto order; routines bhi), `explain_from(..., ask_ai=True)` clipboard bridge hand-off,
+  `explain_text` lines.
+- **`core/devenv.py`** (naya) — dev environment doctor: `tool_versions` (python/pip/flutter/dart/node/npm/
+  git/java/code; runner exception rc<0 → "NAHI MILA"), `path_report` (missing/duplicate/khali), `venv_report`
+  (active + projects ke `.venv/venv/env`), `ports_report` (psutil optional, IPv4/IPv6 duplicate port+pid
+  dedupe, Buddy tracked), `disk_report` (low <5 GB ya ≥90%), `env_names_report` (sirf NAMES, values kabhi
+  nahi), `vscode_extensions_report` (sirf naam, version strip), `suggestions`, `dev_env_report` (DI),
+  `report_text`. Kuch apply/install nahi karta.
+- **`core/jobs.py`** (naya) — scheduler: `scheduler_config` (enabled false, jobs_file, allow_dangerous false,
+  interval clamp 5–300), `classify(command)` (brain.plan + risk per tool), `PolicyError`, `Job` (at/every,
+  next_run/due), `JobStore` (JSON file, refresh on disk change, add rejects risky bina policy, duplicate),
+  `run_job` (kill switch/paused → fail; risky sirf `confirmed_policy` + `allow_dangerous` + allowed_tools;
+  SAFE confirm=None), `JobScheduler` (thread, tick, callback).
+- **`core/watcher.py`** (naya) — file watcher: `watcher_config` (enabled false, debounce clamp 50–10000 ms,
+  poll 0.5–60s, max_runs_per_min 1–60), `_patterns` (max 8), `ignored_path`, `matches` (project ke andar +
+  glob rel/basename), `WatchRule` (debounce 0 ya 50–60000), `resolve_project` (path ya registry naam),
+  `WatchStore` (add risky → PolicyError, duplicate), `Watcher` (`record_change` debounce restart,
+  `due_rules`, `tick` rate limit + kill_fn clear, `_poll_once` snapshot diff, `start` watchdog optional
+  warna polling, `stop`, `status`).
+- **`core/replay.py`** (naya) — session replay/undo: `audit_tail`, `latest_backup` (sirf `backup_dir` ke
+  andar), `undoable`, `timeline` (audit + approval journal + fix loop journal, naya pehle), `timeline_text`
+  (`[undo mumkin]`), `undo_last(path=None)` backup restore, `undo_text`.
+- **`core/routines.py`** — `RoutineStore.update(name, command, at, every, enabled)` (routine edit).
+- **`core/config.py`** — naye defaults: `morning_brief`, `scheduler`, `watcher`, `error_fixes_file`.
+- **Tools (+14 → total 115):** `tools/extras.py` — `morning_brief` (SAFE), `explain_error` (SAFE),
+  `record_fix` (SAFE), `dev_env` (SAFE); `tools/automation.py` — `job_add` (MEDIUM), `job_list` (SAFE),
+  `job_remove` (DANGEROUS), `job_run` (MEDIUM), `watch_add` (MEDIUM), `watch_list` (SAFE), `watch_remove`
+  (DANGEROUS); `tools/replay.py` — `replay` (SAFE), `undo_action` (MEDIUM); `tools/routines.py` —
+  `routine_update` (MEDIUM).
+- **`brain/rule_brain.py`** — naye phrases (start/stop/routines rules se pehle): brief, error samjhao
+  (general/clipboard/diagnostics/fixloop/text), `yeh fix hua: …`, `fix yaad rakho: …`, `dev env` / `env
+  doctor` / `dev environment check karo`, `har subah/shaam H baje <cmd>` → `job_add` (shaam +12), jobs
+  list/run/remove, `<project> ki file badle to <cmd>` → `watch_add`, watch list/remove, `session replay` /
+  `timeline dikhao`, `undo karo [path]`. `har roz …` / `har N minute …` pehle jaisa `routine_add`.
+- **`ui/panel.py`** — Home: **Aakhri 5** (`recap(5)`), **Ab kya karna baqi hai** (ledger summary), one-click
+  **Kill switch** button (`KillSwitch().trigger()` + message); Routines tab: **Edit** (form prefill,
+  minutes) + **Save edit** (`routine_update`).
+- **`ui/service.py`** — `_start_jobs` / `_start_watcher` (sirf enabled=true par), `_stop_jobs` /
+  `_stop_watcher`, `_job_done` / `_watch_done` queue messages.
+- **`ui/doctor.py`** — **Extras (Phase 14.5)** section (brief sections, seekhi fixes, scheduler, watcher,
+  replay/undo counts).
+- **`tests/test_llm_brain.py`** — catalog guard 3200 → 3600 chars (115 tools, ~830 tokens).
+
+**Safety:** brief/devenv/explain/replay sab read-only; env vars ke sirf naam, extension names only; error
+fixes + last error + history redacted; undo sirf `backup_dir` ke backups se; jobs/watcher default OFF,
+risky add hi nahi hota bina stored policy, policy ke saath bhi sirf allowed tools; kill switch/paused →
+jobs/watcher band; watcher ignore dirs/suffixes; rate limit; sab kuch executor/audit se.
+
+**Demo (real):** asli repo par `morning_brief` → 8 projects (CareerBridge-Backend main +1, etc.), 0 services,
+14 open ledger items (zaroori 1, behtar 11, optional 2), index 3233 files (FTS, 88 MB); real python
+`JSONDecodeError` traceback → `explain_error` (traceback ki aakhri line, location decoder.py:353) →
+`record_fix` → dobara par learned fix; `dev_env` real machine (python 3.11.9, pip 24.0, node v22.23.4, git
+2.55.0, java 17, flutter/dart/npm/code NAHI MILA; PATH 55 entries — 11 missing, 9 duplicate; venv 1;
+ports 30 listening; disk 74.3 GB free / 112.7 GB; env names 126 missing; extensions 18) 2.5s;
+job_add → job_list → job_run ok → risky job_add reject → job_remove; watch_add → record_change → tick ok →
+risky reject → watch_remove; write_file → edit_file → replay (edit/write `[undo mumkin]`) → undo_action →
+content `v1 original` wapas.
+
+**Tests:** `tests/test_automation.py` **86 tests** + `tests/test_extras.py` **112 tests** = **+198**
+(config/clamps, classify, JobStore/policy/run_job/scheduler tick, watcher config/patterns/ignore/matches/
+store/debounce/rate-limit/poll/watchdog fake, tools via executor, brief config/git fake/rows/text/tool,
+explain 44 patterns/location/fix memory/sources/ask_ai/text/tools, devenv fakes/tool/ports dedupe/env names
+only/suggestions/report/tool, replay timeline/undo/tools, RuleBrain phrases + no-conflict, doctor section,
+service wiring, panel Home/Kill switch/routine edit). Suite: **1680 tests — OK** (dekho Step 14.6 final run).
+
+**Ledger:** koi open item change nahi (T1–T17 same; 14.5 mein koi naya user-only kaam nahi — scheduler/
+watcher on karna aap ki config marzi hai, default OFF).

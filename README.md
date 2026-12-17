@@ -94,7 +94,7 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (1482 tests — Phase 14.4 tak)
+Tests: `python -m unittest discover -s tests -t .`  (1680 tests — Phase 14.5 tak)
 
 ## Secrets, repo hygiene, hotkey conflict (Phase 13.0b)
 - **`core/redact.py`** — ek hi jagah secrets chhupana: tokens, `Bearer`, URL credentials,
@@ -398,6 +398,58 @@ Phase 14 ka poora record: [docs/PHASE_14.md](docs/PHASE_14.md). Step 14.0 mein:
   source `copilot`; POST → 405, galat token → 401; deactivate par port file hat gayi. Tests fake http +
   loopback server se.
 
+### Daily-driver extras (Phase 14.5) — brief, error explainer, dev env doctor, jobs/watcher, replay/undo
+- **Morning brief (`core/brief.py` → `morning_brief` tool, SAFE):** "subah ka brief" — per project
+  uncommitted git changes (branch, dirty/untracked, aakhri commit), last failing tests (fix loop journal +
+  failed routines), chal rahe services (tracked processes), open ledger items, index status. Sections
+  config `morning_brief.include` ya arg `include` se. Read-only — koi command nahi chalata.
+- **Error explainer (`core/explain.py` → `explain_error`, `record_fix`; SAFE):** error text (clipboard /
+  VS Code diagnostics / fix loop journal / routine output / seedha text) → pattern-based explanation +
+  hint + file:line (aakhri Python frame ya `file:line:col`) + milti-julti files (index) + pichhla kaam
+  (memory). "yeh fix hua: …" (`record_fix`) fix ko `memory/error_fixes.json` mein redact karke yaad rakhta
+  hai; agli baar wahi error aaye to fix dikhta hai. Optional clipboard bridge hand-off (`ask_ai=true`).
+  Poora offline; error text DATA hai.
+- **Dev environment doctor (`core/devenv.py` → `dev_env` tool, SAFE):** Python/pip/Flutter/Dart/Node/npm/
+  Git/Java/VS Code versions, PATH problems (missing/duplicate/khali), projects ke venvs, listening ports
+  with owner (psutil optional) + Buddy tracked processes, disk space, `.env.example` se missing env var
+  **sirf naam** (values kabhi nahi), VS Code extensions **sirf naam**. Sirf report + suggestions — kuch
+  apply/install nahi.
+- **Scheduler (`core/jobs.py` → `job_add`, `job_list`, `job_remove`, `job_run`):** safe kaam roz ek waqt
+  (`at=HH:MM`) ya har kuch der baad (`every=seconds`). Default OFF (`scheduler.enabled: false`). Risky kaam
+  bina stored confirmation policy (`scheduler.allow_dangerous`, sirf user set kare) add hi nahi hota —
+  `PolicyError` saaf message ke saath; policy ho to bhi job sirf add ke waqt record hue tools chala sakti
+  hai. Kill switch / paused guard ho to koi job nahi chalti; har run audit hota hai.
+- **File watcher (`core/watcher.py` → `watch_add`, `watch_list`, `watch_remove`):** "tajir ki file badle to
+  tests chalao" — project-scoped, pattern (`*.py,tests/**`), debounced (`watcher.debounce_ms`, default
+  800 ms), rate-limited (`max_runs_per_min`), watchdog optional (warna polling). Sirf safe commands add
+  hote hain; risky reject. Default OFF (`watcher.enabled: false`). Kill switch/paused → kuch nahi.
+- **Replay / undo (`core/replay.py` → `replay`, `undo_action`):** timeline = audit log + approval journal
+  + fix loop journal (naya pehle), `[undo mumkin]` flag; `undo_action` (MEDIUM, confirm) aakhri backup-wale
+  file action (`write_file`/`edit_file`/`delete_file`) ka backup wapas laata hai (backup sirf
+  `backup_dir` ke andar se).
+- **Panel polish (`ui/panel.py`):** Home par **Aakhri 5** (recent actions), **Ab kya karna baqi hai**
+  (ledger), one-click **Kill switch** (guard foran pause + journal); Routines tab mein **Edit** + **Save
+  edit** (`routine_update` tool, MEDIUM).
+- **Service wiring (`ui/service.py`):** `JobScheduler` sirf `scheduler.enabled=true` par, `Watcher` sirf
+  `watcher.enabled=true` par start hote hain; stop par band; results panel queue mein.
+- **Phrases:** `subah ka brief`, `brief dikhao`, `yeh error samjhao`, `is error ka matlab kya hai`,
+  `clipboard ka error samjhao`, `vscode ke errors samjhao`, `fix loop ka error samjhao`,
+  `error samjhao: <text>`, `yeh fix hua: <kya kiya>`, `fix yaad rakho: <fix>`, `dev environment check karo`,
+  `env doctor`, `har subah 9 baje <safe kaam>` (job), `jobs dikhao`, `job chalao X`, `job hatao X`,
+  `<project> ki file badle to <safe kaam>`, `watch list`, `watch hatao X`, `session replay`,
+  `timeline dikhao`, `undo karo [path]`. (`har roz 9 baje …` pehle jaisa `routine_add` hi rehta hai.)
+- **Doctor:** **Extras (Phase 14.5)** section — brief sections, seekhi hui fixes, scheduler (on/off, jobs,
+  allow_dangerous), watcher (on/off, rules, debounce, watchdog/polling), replay/undo counts.
+- **Tools total 115** (101 + 14: `morning_brief`, `explain_error`, `record_fix`, `dev_env`, `job_add`,
+  `job_list`, `job_remove`, `job_run`, `watch_add`, `watch_list`, `watch_remove`, `replay`, `undo_action`,
+  `routine_update`).
+- Demo (real): asli repo par brief (8 projects, 14 open ledger items, index 3233 files); real python
+  traceback → explain + record_fix → dobara par learned fix; dev_env real machine (python 3.11.9, node
+  v22.23.4, git 2.55.0, java 17, flutter/dart/npm/code missing; PATH 55 entries, 11 missing, 9 duplicate;
+  venv 1; ports 30 listening; disk 74.3 GB free; env names 126; extensions 18); job_add → job_run →
+  risky job_add reject → job_remove; watch_add → record_change → tick ok → risky reject → watch_remove;
+  write_file → edit_file → replay `[undo mumkin]` → undo_action → content wapas. Tests fake/DI se.
+
 ## Apps control + Allow dialogs (Phase 11)
 Buddy tumhari khuli apps dekhta hai, kisi ko saamne laata hai, aur usme keys bhej sakta hai.
 ```
@@ -688,6 +740,10 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)
 | `sensitive_domains` | (14.3) extra sensitive-domain patterns (defaults `core/browser/guard.py`: bank/payment/crypto/password manager/webmail/gov) |
 | `browser` | (14.3) `{channel: "auto"\|"chrome"\|"msedge", profile_dir: "memory/browser_profile", allowed_domains: [], allow_downloads: false, max_page_chars: 6000}` |
 | `vscode_companion` | (14.4) `{enabled: true, timeout: 1.5, max_selection_chars: 2000, max_diagnostics: 50, max_message_chars: 300}` + endpoint files `~/.buddy/vscode_companion.port` / `~/.buddy/vscode_companion.token` (config keys `port_file`, `token_file`) |
+| `morning_brief` | (14.5) `{projects: [], include: ["projects", "services", "ledger", "index"]}` |
+| `scheduler` | (14.5) `{enabled: false, jobs_file: "memory/jobs.json", allow_dangerous: false, interval: 20.0}` — risky jobs ke liye `allow_dangerous: true` sirf user set kare |
+| `watcher` | (14.5) `{enabled: false, debounce_ms: 800, poll_seconds: 2.0, rules_file: "memory/watch_rules.json", max_runs_per_min: 6}` |
+| `error_fixes_file` | (14.5) seekhi hui error fixes JSON (default `memory/error_fixes.json`; `last_error.txt` usi folder mein) |
 
 ## Final handover (Phase 13.7)
 

@@ -234,13 +234,19 @@ class Panel(tk.Frame):
         self._btn(row, "On", self.app.turn_on, GREEN, "white", True).pack(side="left")
         self._btn(row, "Off", self.app.turn_off, RED, "white", True).pack(side="left", padx=(8, 0))
         self._btn(row, "Lock", self.app.lock_again).pack(side="left", padx=(8, 0))
+        self._btn(row, "Kill switch", self._kill_switch, RED, "white", True).pack(side="left", padx=(8, 0))
         self._btn(row, "Mic test", lambda: self._jump("Voice")).pack(side="right")
         self._btn(row, "Doctor", lambda: self._jump("Voice")).pack(side="right", padx=(0, 8))
 
-        tk.Label(parent, text="Pichhli dafa", bg=BG, fg=AMBER,
+        tk.Label(parent, text="Aakhri 5", bg=BG, fg=AMBER,
                  font=("Segoe UI", 10, "bold"), anchor="w").pack(fill="x", padx=16, pady=(12, 4))
-        self.home_recent = self._text(parent, height=8)
+        self.home_recent = self._text(parent, height=6)
         self.home_recent.pack(fill="both", expand=True, padx=16, pady=(0, 8))
+
+        tk.Label(parent, text="Ab kya karna baqi hai", bg=BG, fg=AMBER,
+                 font=("Segoe UI", 10, "bold"), anchor="w").pack(fill="x", padx=16, pady=(4, 4))
+        self.home_todo = self._text(parent, height=5)
+        self.home_todo.pack(fill="both", expand=True, padx=16, pady=(0, 8))
 
         quick = tk.Frame(parent, bg=BG)
         quick.pack(fill="x", padx=16, pady=(0, 14))
@@ -259,8 +265,27 @@ class Panel(tk.Frame):
         from core.memory import safe_memory
 
         mem = safe_memory()
-        lines = mem.recap(6) if mem else []
+        lines = mem.recap(5) if mem else []
         self._show(self.home_recent, "\n".join(lines) or "Abhi tak kuch nahi kiya.")
+        try:
+            from core import ledger
+
+            todo = ledger.summary_lines()
+        except Exception:
+            todo = []
+        self._show(self.home_todo, "\n".join(todo) or "Sab done — kuch baqi nahi.")
+
+    def _kill_switch(self) -> None:
+        """One-click kill switch: Approval Guard foran pause + auto behaviour band (journal hota hai)."""
+        try:
+            from core.approvals import KillSwitch
+
+            KillSwitch().trigger()
+            self.app._write("KILL SWITCH: Approval Guard paused — auto behaviour band. "
+                            "'approvals resume' se wapas chalu karo.")
+        except Exception as e:
+            self.app._write(f"Kill switch fail: {type(e).__name__}: {e}")
+        self.update_status()
 
     def update_status(self) -> None:
         """Status line (On/Off/mic) — har refresh par."""
@@ -411,7 +436,9 @@ class Panel(tk.Frame):
         bar.pack(fill="x", padx=16, pady=(14, 8))
         self._btn(bar, "Refresh", self._fill_routines).pack(side="left")
         self._btn(bar, "Abhi chalao", self._routine_run).pack(side="left", padx=(6, 0))
+        self._btn(bar, "Edit", self._routine_edit, AMBER, "white").pack(side="left", padx=(6, 0))
         self._btn(bar, "Hatao", self._routine_delete, RED, "white").pack(side="left", padx=(6, 0))
+        self._edit_routine: str | None = None
 
         body = tk.Frame(parent, bg=BG)
         body.pack(fill="both", expand=True, padx=16)
@@ -428,6 +455,7 @@ class Panel(tk.Frame):
         self.r_at = self._entry(add, "Roz kis waqt (09:00)", 1, 2, 12)
         self.r_every = self._entry(add, "Ya har kitne minute", 1, 4, 12)
         self._btn(add, "Add", self._routine_add, GREEN, "white", True).grid(row=1, column=6, padx=(8, 0))
+        self._btn(add, "Save edit", self._routine_save_edit).grid(row=1, column=7, padx=(8, 0))
         self._fill_routines()
 
     def _entry(self, parent, label, row, col, width) -> tk.Entry:
@@ -472,6 +500,53 @@ class Panel(tk.Frame):
                 self._show(self.rout_out, "Minutes ka number theek likho.")
                 return
         self.exec_action(Action("routine_add", args), self.rout_out)
+        self.app.root.after(600, self._fill_routines)
+
+    def _routine_edit(self) -> None:
+        """Chuni hui routine form mein bhar do — badlo, phir 'Save edit'."""
+        from core.routines import RoutineStore
+
+        name = self._routine_selected()
+        if not name:
+            self._show(self.rout_out, "Pehle routine chuno.")
+            return
+        r = RoutineStore().get(name)
+        if not r:
+            self._show(self.rout_out, f"'{name}' routine nahi mila.")
+            return
+        self._edit_routine = r.name
+        every_txt = ""
+        if r.every:
+            every_txt = str(r.every // 60) if r.every % 60 == 0 else str(r.every)
+        for ent, val in ((self.r_cmd, r.command), (self.r_at, r.at or ""), (self.r_every, every_txt)):
+            ent.delete(0, "end")
+            ent.insert(0, val)
+        self._show(self.rout_out, f"Editing: {r.name} — form mein badlo, phir 'Save edit' dabao.")
+
+    def _routine_save_edit(self) -> None:
+        name = self._edit_routine or self._routine_selected()
+        if not name:
+            self._show(self.rout_out, "Pehle routine chuno aur 'Edit' dabao.")
+            return
+        args: dict = {"name": name}
+        cmd = self.r_cmd.get().strip()
+        at = self.r_at.get().strip()
+        every_raw = self.r_every.get().strip()
+        if cmd:
+            args["command"] = cmd
+        if at:
+            args["at"] = at
+        if every_raw:
+            try:
+                args["every"] = int(float(every_raw) * 60)
+            except ValueError:
+                self._show(self.rout_out, "Minutes ka number theek likho.")
+                return
+        if len(args) == 1:
+            self._show(self.rout_out, "Kuch badalne ke liye command ya waqt likho.")
+            return
+        self.exec_action(Action("routine_update", args), self.rout_out)
+        self._edit_routine = None
         self.app.root.after(600, self._fill_routines)
 
     def _routine_selected(self) -> str:

@@ -213,6 +213,33 @@ class RoutineStore:
         self.save()
         return r
 
+    def update(self, name: str, command: str | None = None, at: str | None = None,
+               every: int | None = None, enabled: bool | None = None) -> Routine:
+        """Phase 14.5: routine edit — command/schedule/enabled badlo (at/every None = schedule na chhero)."""
+        r = self.get(name)
+        if not r:
+            raise ValueError(f"'{name}' routine nahi mila")
+        if command is not None:
+            cmd = command.strip()
+            if not cmd:
+                raise ValueError("Routine ka command khali nahi ho sakta")
+            r.command = cmd
+        if at is not None or every is not None:
+            at_s = (at or "").strip()
+            ev = int(every) if every not in (None, 0) else None
+            if at_s:
+                r.at = parse_at(at_s)
+                r.every = ev
+            elif ev is not None and ev > 0:
+                r.at = None
+                r.every = ev
+            else:
+                raise ValueError("Routine ko waqt chahiye: at='09:00' ya every=3600")
+        if enabled is not None:
+            r.enabled = bool(enabled)
+        self.save()
+        return r
+
     def remove(self, name: str) -> Routine:
         r = self.get(name)
         if not r:

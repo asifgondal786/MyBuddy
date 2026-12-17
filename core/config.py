@@ -124,6 +124,25 @@ DEFAULTS: dict[str, Any] = {
         "max_diagnostics": 50,
         "max_message_chars": 300,
     },
+    # Phase 14.5: daily-driver extras (morning brief, error explainer, dev env doctor, jobs/watcher, replay)
+    "morning_brief": {
+        "projects": [],   # khali = projects.json ke sab registered projects
+        "include": ["projects", "services", "ledger", "index"],
+    },
+    "scheduler": {
+        "enabled": False,          # scheduled safe jobs (jobs_file) — default OFF
+        "jobs_file": "memory/jobs.json",
+        "allow_dangerous": False,  # stored confirmation policy — sirf user ise true kare
+        "interval": 20.0,
+    },
+    "watcher": {
+        "enabled": False,          # file-change watcher — default OFF
+        "debounce_ms": 800,
+        "poll_seconds": 2.0,
+        "rules_file": "memory/watch_rules.json",
+        "max_runs_per_min": 6,
+    },
+    "error_fixes_file": "memory/error_fixes.json",  # error explainer ki seekhi hui fixes
 }
 
 

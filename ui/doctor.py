@@ -395,6 +395,36 @@ def companion_section() -> list[tuple[bool | None, str, str]]:
     return rows
 
 
+def extras_section() -> list[tuple[bool | None, str, str]]:
+    """Daily-driver extras (Phase 14.5): brief, error fixes, scheduler, watcher, replay/undo."""
+    from core import brief, explain, jobs, replay, watcher
+
+    rows: list[tuple[bool | None, str, str]] = []
+    bc = brief.brief_config()
+    rows.append((True, "morning brief", "sections: " + ", ".join(bc["include"])
+                 + (f" | projects: {len(bc['projects'])}" if bc["projects"] else "")))
+    rows.append((True, "error fixes", f"{len(explain.load_fixes())} seekhi hui fix ({explain.fixes_path().name})"))
+    jc = jobs.scheduler_config()
+    try:
+        n_jobs = len(jobs.JobStore().all())
+    except Exception:
+        n_jobs = 0
+    rows.append((True if jc["enabled"] else None, "scheduler",
+                 f"{'ON' if jc['enabled'] else 'OFF'} — jobs {n_jobs} | allow_dangerous {jc['allow_dangerous']}"))
+    wc = watcher.watcher_config()
+    try:
+        n_rules = len(watcher.WatchStore().all())
+    except Exception:
+        n_rules = 0
+    rows.append((True if wc["enabled"] else None, "watcher",
+                 f"{'ON' if wc['enabled'] else 'OFF'} — rules {n_rules} | debounce {int(wc['debounce_ms'])} ms | "
+                 f"{'watchdog' if watcher._has_watchdog() else 'polling'}"))
+    items = replay.timeline(20)
+    rows.append((True, "replay/undo", f"timeline items: {len(items)} | "
+                                      f"undo-ready: {sum(1 for it in items if it.get('undoable'))}"))
+    return rows
+
+
 def todo_section() -> tuple[bool | None, str, str, list[str]]:
     """'Ab kya karna baqi hai' — docs/USER_TODO.md ke open items, priority order mein.
 
@@ -533,6 +563,13 @@ def doctor() -> int:
             _line(ok, label, detail)
     except Exception as e:  # companion toote to doctor na mare
         _line(False, "companion", f"{type(e).__name__}: {e}")
+
+    print("\nExtras (Phase 14.5)")
+    try:
+        for ok, label, detail in extras_section():
+            _line(ok, label, detail)
+    except Exception as e:  # extras toote to doctor na mare
+        _line(False, "extras", f"{type(e).__name__}: {e}")
 
     print("\nApprovals (Phase 13.3)")
     try:

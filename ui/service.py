@@ -45,6 +45,8 @@ class BuddyService:
         self._inbox: queue.Queue[str] = queue.Queue()
         self._routines: queue.Queue[str] = queue.Queue()
         self._scheduler: Scheduler | None = None
+        self._jobs = None
+        self._watcher = None
         self._allower: AllowWatcher | None = None
         self._guard: ApprovalWatcher | None = None
         self._kill: KillSwitch | None = None
@@ -82,6 +84,8 @@ class BuddyService:
         self.listening = True
         self.gate.armed = False
         self._start_scheduler()
+        self._start_jobs()
+        self._start_watcher()
         self._start_allower()
         self._start_index()
         ear = LocalEar()
@@ -154,6 +158,8 @@ class BuddyService:
         self.gate.armed = False
         self._gen += 1
         self._stop_scheduler()
+        self._stop_jobs()
+        self._stop_watcher()
         self._stop_allower()
         self._stop_index()
         self._stop_ptt()
@@ -183,6 +189,60 @@ class BuddyService:
         if self._scheduler:
             self._scheduler.stop()
             self._scheduler = None
+
+    # ---------- Phase 14.5: scheduler jobs + file watcher (dono default OFF) ----------
+    def _start_jobs(self) -> None:
+        if self._jobs:
+            return
+        try:
+            from core import jobs
+
+            if not jobs.scheduler_config()["enabled"]:
+                return
+            self._jobs = jobs.JobScheduler.from_config(on_result=self._job_done)
+            self._jobs.start()
+        except (OSError, ValueError, TypeError) as e:
+            self._jobs = None
+            self._routines.put(f"Job scheduler start nahi hua: {e}")
+
+    def _stop_jobs(self) -> None:
+        if self._jobs:
+            self._jobs.stop()
+            self._jobs = None
+
+    def _job_done(self, job, result) -> None:
+        self._routines.put(f"Job {job.id}: {'ok' if result.ok else 'ERR'}")
+        body = (result.output if result.ok else (result.error or result.output)) or ""
+        for line in body.splitlines()[:4]:
+            self._routines.put("  " + line)
+
+    def _start_watcher(self) -> None:
+        if self._watcher:
+            return
+        try:
+            from core import watcher
+
+            if not watcher.watcher_config()["enabled"]:
+                return
+            self._watcher = watcher.Watcher(on_run=self._watch_done)
+            self._watcher.start()
+        except (OSError, ValueError, TypeError) as e:
+            self._watcher = None
+            self._routines.put(f"Watcher start nahi hua: {e}")
+
+    def _stop_watcher(self) -> None:
+        if self._watcher:
+            try:
+                self._watcher.stop()
+            except Exception:
+                pass
+            self._watcher = None
+
+    def _watch_done(self, rule, result) -> None:
+        self._routines.put(f"Watch {rule.id}: {'ok' if result.ok else 'ERR'}")
+        body = (result.output if result.ok else (result.error or result.output)) or ""
+        for line in body.splitlines()[:4]:
+            self._routines.put("  " + line)
 
     def _routine_done(self, routine, result) -> None:
         """Scheduler ke thread se aata hai — sirf queue mein daalo, Tk ko chhoo na."""

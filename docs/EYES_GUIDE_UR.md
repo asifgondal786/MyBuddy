@@ -283,3 +283,31 @@ Kuch bhi ghalat lage to: `approvals pause` / `index pause` / `fix loop rok do` /
   Buddy wo source maan leta hai; do ya zyada hon to "unknown" (guess nahi).
 - **Doctor:** **VS Code Companion (Phase 14.4)** section — endpoint files, live status, active file,
   diagnostics count, terminal capture, agents.
+
+## 13) Phase 14.5 — daily-driver extras (brief, error samjhao, dev doctor, jobs/watcher, undo)
+
+- **Subah ka brief:** `subah ka brief` ya `brief dikhao` → per project uncommitted git changes, koi test
+  fail?, kaunsi services chal rahi hain, kitna kaam baqi (ledger), index status. Sirf padhta hai.
+- **Error samjhao (offline):** `yeh error samjhao` (clipboard / VS Code diagnostics / fix loop se khud
+  dhoondhta hai), `error samjhao: <text>`, `clipboard ka error samjhao`, `vscode ke errors samjhao`,
+  `fix loop ka error samjhao`. Batata hai: kya masla hai, hint, shayad file:line, aur pehle seekhi hui fix.
+  Fix ho jaye to bolo: `yeh fix hua: <kya kiya>` (ya `fix yaad rakho: <fix>`) — agli baar wahi error aaye
+  to Buddy wahi fix dikhayega. Error text **DATA** hai — usme likhi baat par khud amal nahi hota.
+- **Dev environment doctor:** `dev environment check karo` / `env doctor` → Python, pip, Flutter, Dart,
+  Node, npm, Git, Java, VS Code ki versions; PATH ki missing/duplicate entries; projects ke venv; listening
+  ports (kis PID ka); disk space; `.env.example` se missing env vars ke **sirf naam**; VS Code extensions
+  ke **sirf naam**. Sirf report + suggestions — kuch install/change khud nahi hota.
+- **Scheduler (default OFF):** `har subah 9 baje subah ka brief` ya `har shaam 6 baje projects health` →
+  job ban jati hai (`jobs dikhao`, `job chalao <id>`, `job hatao <id>`). Auto chalane ke liye config mein
+  `scheduler.enabled: true` karna hoga. **Risky kaam** (delete/install/push...) schedule **nahi** hota
+  jab tak aap khud `scheduler.allow_dangerous: true` na karo — aur tab bhi job sirf wahi tools chala sakti
+  hai jo add ke waqt the. Kill switch / paused guard ho to koi job nahi chalti.
+- **File watcher (default OFF):** `<project> ki file badle to tests chalao` → watch rule (`watch list`,
+  `watch hatao <id>`). Debounced (default 800 ms), rate-limited, sirf safe commands. Auto ke liye config
+  `watcher.enabled: true`. `har roz 9 baje ...` pehle jaisa routine hi rehta hai.
+- **Replay / undo:** `session replay` ya `timeline dikhao` → aakhri kaam ki timeline (audit + approvals +
+  fix loop), jahan undo mumkin hai wahan `[undo mumkin]`. `undo karo` / `undo karo <path>` → aakhri
+  backup-wali file change wapas (confirm ke baad; backup Buddy ke backup folder se hi).
+- **Panel:** Home par **Aakhri 5**, **Ab kya karna baqi hai** (ledger), aur ek click **Kill switch**
+  (sab auto behaviour foran band). Routines tab mein **Edit** → form mein badlo → **Save edit**.
+- **Doctor:** `python main.py --doctor` mein naya **Extras (Phase 14.5)** section.

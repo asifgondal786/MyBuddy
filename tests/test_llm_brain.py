@@ -98,7 +98,7 @@ class TestPrompt(Base):
         self.assertIn("project_start", cat)
         self.assertIn("remember", cat)
         self.assertNotIn("- say(", cat)
-        self.assertLess(len(cat), 3200)  # chhote models ka context chhota hota hai (98 tools)
+        self.assertLess(len(cat), 3600)  # chhote models ka context chhota hota hai (114 tools, ~830 tokens)
 
     def test_memory_context_in_prompt(self):
         b = self.brain("", memory=lambda: FakeMemory())
