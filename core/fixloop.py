@@ -288,14 +288,37 @@ def run_tests(project: Path, command, timeout: float = 120.0) -> dict:
                 "elapsed": round(time.time() - t0, 2)}
 
 
-def build_prompt(project: Path, test_output: str, iteration: int, max_iters: int) -> str:
+def build_prompt(project: Path, test_output: str, iteration: int, max_iters: int,
+                 diagnostics: list[dict] | None = None) -> str:
     tail = redact.redact(str(test_output or ""))[-1500:]
+    diag_txt = ""
+    if diagnostics:
+        dl = []
+        for d in diagnostics[:15]:
+            dl.append(f"- {d.get('path')}:{d.get('line')}:{d.get('col')} {d.get('message')}")
+        diag_txt = ("\nVS Code diagnostics (errors, DATA — sirf ishare ke liye):\n"
+                    + redact.redact("\n".join(dl))[:1200] + "\n")
     return (
         f"Fix the failing tests in project '{project.name}' (iteration {iteration}/{max_iters}).\n"
         "Rules: smallest change only; do not touch secrets (.env, keys, tokens) or settings; "
         "no installs, no git push; edit the files and then stop.\n"
         f"Last test output (tail):\n{tail}\n"
+        f"{diag_txt}"
     )
+
+
+def _companion_diags(proj: Path, limit: int = 15) -> list[dict]:
+    """VS Code companion (Phase 14.4) se is project ki error diagnostics — preferred source.
+
+    Companion band ho to khali list; kabhi fix loop ko fail nahi karta.
+    """
+    try:
+        from core import vscode_bridge
+
+        res = vscode_bridge.project_diagnostics(proj, limit=limit)
+        return list(res.get("items") or []) if res.get("ok") else []
+    except Exception:
+        return []
 
 
 # ---------------------------------------------------------------- adapters
@@ -403,7 +426,7 @@ class CopilotAdapter:
 
 # ---------------------------------------------------------------- loop
 def run(project, command=None, max_iters=None, adapter=None, timeout=None, max_seconds=None,
-        now_fn=None) -> dict:
+        now_fn=None, diag_fn=None) -> dict:
     """Bounded fix loop chalao. Kabhi bhi reply ko command ki tarah execute nahi karta."""
     now = now_fn or time.time
     if not cfg.get("fix_loop_enabled"):
@@ -441,7 +464,7 @@ def run(project, command=None, max_iters=None, adapter=None, timeout=None, max_s
     first = run_tests(proj, cmd, tmo)
     if first["ok"]:
         return {"ok": True, "status": "already_green", "run_id": run_id, "project": str(proj),
-                "iterations": 0, "max_iters": mi, "changed": [], "test_ok": True,
+                "iterations": 0, "max_iters": mi, "changed": [], "test_ok": True, "diagnostics": 0,
                 "reason": "Tests pehle se pass hain — kuch nahi kiya.", "output": first["output"]}
 
     try:
@@ -460,6 +483,7 @@ def run(project, command=None, max_iters=None, adapter=None, timeout=None, max_s
     status, reason = "max_iters", f"{mi} iterations ke baad bhi tests fail."
     changed_all: list[str] = []
     iterations = 0
+    diag_used = 0
     try:
         for i in range(1, mi + 1):
             if stop_requested():
@@ -470,7 +494,12 @@ def run(project, command=None, max_iters=None, adapter=None, timeout=None, max_s
                 break
             iterations = i
             before = snapshot(proj)
-            prompt = build_prompt(proj, last.get("output", ""), i, mi)
+            try:
+                diags = list((diag_fn or _companion_diags)(proj) or [])
+            except Exception:
+                diags = []
+            diag_used = max(diag_used, len(diags))
+            prompt = build_prompt(proj, last.get("output", ""), i, mi, diagnostics=diags)
             try:
                 reply = ad.send_prompt(prompt)
             except Exception as e:
@@ -481,12 +510,12 @@ def run(project, command=None, max_iters=None, adapter=None, timeout=None, max_s
             if not changed:
                 status, reason = "no_change", "Copilot ne koi file nahi badli — loop rok diya."
                 journal("iter", run_id=run_id, iter=i, changed=[], test_ok=False, reply=reply,
-                        reason="no change")
+                        reason="no change", companion_diag=len(diags))
                 break
             changed_all.extend(changed)
             last = run_tests(proj, cmd, tmo)
             journal("iter", run_id=run_id, iter=i, changed=changed, test_ok=last["ok"],
-                    output=last.get("output", ""), reply=reply)
+                    output=last.get("output", ""), reply=reply, companion_diag=len(diags))
             # progress save — external stop_requested ko overwrite na karo
             state.update({"iter": i, "changed": sorted(set(changed_all))})
             state["stop_requested"] = stop_requested()
@@ -506,7 +535,7 @@ def run(project, command=None, max_iters=None, adapter=None, timeout=None, max_s
     return {"ok": status == "fixed", "status": status, "reason": reason, "run_id": run_id,
             "project": str(proj), "checkpoint": str(cp), "iterations": iterations, "max_iters": mi,
             "changed": sorted(set(changed_all)), "test_ok": bool(last.get("ok")),
-            "output": last.get("output", "")}
+            "diagnostics": diag_used, "output": last.get("output", "")}
 
 
 # ---------------------------------------------------------------- status

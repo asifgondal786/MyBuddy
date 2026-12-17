@@ -90,7 +90,7 @@ class BrowserSession:
         wall = guard.login_wall(res.get("url", ""), res.get("title", ""), "")
         if wall:
             return wall
-        return "password field (login/signup form)" if res.get("password_field") else ""
+        return "password field (login/signup form)" if res.get("pw_field") else ""
 
     # ---- actions ----
     def open(self, url: str) -> dict:

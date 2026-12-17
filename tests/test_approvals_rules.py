@@ -4,6 +4,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from core.approvals import rules as R
 from core.approvals import sanitize as S
@@ -103,7 +104,8 @@ class TestSources(unittest.TestCase):
         self.assertEqual(SRC.detect_source("Claude Code", "Code.exe"), "claude-code")
         self.assertEqual(SRC.detect_source("Cline - VS Code", "Code.exe"), "cline")
         self.assertEqual(SRC.detect_source("GitHub Copilot", "Code.exe"), "copilot")
-        self.assertEqual(SRC.detect_source("Code - main.py", "Code.exe"), "unknown")
+        with mock.patch.object(SRC, "_companion_source", return_value=""):
+            self.assertEqual(SRC.detect_source("Code - main.py", "Code.exe"), "unknown")
         self.assertEqual(SRC.detect_source("", ""), "unknown")
 
     def test_normalize_sources(self):

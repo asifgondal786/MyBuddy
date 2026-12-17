@@ -790,7 +790,8 @@ class ApprovalsSourceTests(Base):
     def test_default_vscode_profile_stays_unknown(self):
         from core.approvals import sources
 
-        self.assertEqual(sources.detect_source("Code - main.py", "Code.exe"), "unknown")
+        with mock.patch.object(sources, "_companion_source", return_value=""):
+            self.assertEqual(sources.detect_source("Code - main.py", "Code.exe"), "unknown")
 
 
 if __name__ == "__main__":

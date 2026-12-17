@@ -114,6 +114,16 @@ DEFAULTS: dict[str, Any] = {
         "allow_downloads": False,
         "max_page_chars": 6000,
     },
+    # Phase 14.4: VS Code companion extension (read-only local bridge; files user profile mein, settings.json mein nahi)
+    "vscode_companion": {
+        "enabled": True,
+        "port_file": os.path.join("~/.buddy", "vscode_companion.port"),   # extension likhta hai (random port)
+        "token_file": os.path.join("~/.buddy", "vscode_companion.token"),  # random token (X-Buddy-Token header)
+        "timeout": 1.5,
+        "max_selection_chars": 2000,
+        "max_diagnostics": 50,
+        "max_message_chars": 300,
+    },
 }
 
 

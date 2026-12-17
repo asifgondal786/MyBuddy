@@ -173,7 +173,13 @@ class TestShellProcess(Base):
             s.close()
 
     def test_instant_exit_reported(self):
-        r = self.run_tool("process_start", name="bad", command=f'"{sys.executable}" -c "raise SystemExit(2)"')
+        # Dheeme PC par python.exe ka startup grace (2s) se zyada le sakta hai — is test mein zyada grace.
+        old = cfg.get("process_start_grace")
+        cfg.set("process_start_grace", 20.0)
+        try:
+            r = self.run_tool("process_start", name="bad", command=f'"{sys.executable}" -c "raise SystemExit(2)"')
+        finally:
+            cfg.set("process_start_grace", old)
         self.assertFalse(r.ok)
 
 

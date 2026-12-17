@@ -12,7 +12,7 @@ sirf user kar sakta hai wo `docs/USER_TODO.md` (T1–T17) mein.
 | 14.1 | App profiles (`apps.json`, `core/apps.py`, `core/app_scan.py`, `tools/apps.py`, RuleBrain routing, doctor Apps section) | **ho gaya** |
 | 14.2 | Voice/mic tuning (`voice/`): wake aliases, fuzzy, threshold, calibration (`--mic --calibrate`), spoken confirm, push-to-talk | **ho gaya** |
 | 14.3 | Browser control (`core/browser/`, `tools/browser.py`) via Playwright optional (installed Chrome/Edge channel), dedicated profile, deny-list, fake backend tests | **ho gaya** |
-| 14.4 | VS Code companion extension (`vscode_companion/`) + `core/vscode_bridge.py` + `vscode_status/diagnostics/active_file` | pending |
+| 14.4 | VS Code companion extension (`vscode_companion/`) + `core/vscode_bridge.py` + `vscode_status/diagnostics/active_file` | **ho gaya** |
 | 14.5 | Daily-driver extras: morning brief, error explainer, dev env doctor, scheduler/watcher, panel polish, session replay/undo | pending |
 | 14.6 | Hardening/handover: red-team, idle numbers, doctor sections, `docs/BUDDY_GUIDE_UR.md`, `dist/buddy_phase14.zip`, final report | pending |
 
@@ -274,3 +274,67 @@ Suite: **1392 OK (2 skipped)** (1276 → 1392, +116). `tests/test_planner.py` ka
 `open_url` → `browser_open` update hua (Phase 14.3 requirement).
 
 **Ledger:** T13 update — `--browser-open` + profile folder ready; manual login user ka kaam.
+
+---
+
+## Step 14.4 — VS Code companion extension + read-only bridge
+
+**Naye modules / files:**
+- **`vscode_companion/`** (plain JS, koi npm nahi) — `package.json` (commands `buddyCompanion.status`,
+  `buddyCompanion.restart`; koi `configuration` nahi → settings.json mein kuch nahi jata), `extension.js`,
+  `README.md`. Server sirf `127.0.0.1` random port (`listen(0)`), random 48-hex token
+  (`crypto.randomBytes(24)`), har request par `X-Buddy-Token` (`timingSafeEqual`) + `Host` check; **sirf
+  GET** (POST → 405). Endpoint files `~/.buddy/vscode_companion.port` / `.token` (env `BUDDY_COMPANION_DIR`
+  se dir badal sakti hai; deactivate par port file hat jati hai). Routes: `/health`, `/state`,
+  `/active_file` (path, language, dirty, cursor, selection max 4000 chars), `/editors` (tabGroups, max 50),
+  `/diagnostics` (`languages.getDiagnostics`, max 200), `/workspace`, `/terminal` (aakhri 5 finished
+  shell commands — `onDidEndTerminalShellExecution` + `execution.read()` feature-detect; API na ho to
+  `supported: false`), `/agents` (Copilot/Cline/Claude Code extensions + single active source hint).
+  Koi edit / terminal command / chat send / `child_process` / `applyEdit` code nahi.
+- **`core/vscode_bridge.py`** — stdlib client + DI (`endpoint_fn`, `http_fn`, `deny_fn`, `redact_fn`,
+  `config_fn`). `companion_config()` (clamps: timeout 0.2–10, selection 100–20000, diag 1–200, message
+  80–2000, response 64KB–8MB), `read_endpoint()` (saaf errors: disabled / band hai / port kharab /
+  token kharab), `http_get()` (sirf `http://127.0.0.1`, proxy bypass, size cap), `CompanionClient`:
+  `health/status/active_file/diagnostics/editors/workspace/terminal/agents/agent_source`, whitelisted
+  routes only, `deny_read` wali files ka selection + diagnostics skip (`denied`, `skipped_denied`),
+  text par `redact` + truncate. `project_diagnostics(project)` fix loop ke liye.
+- **`tools/vscode_companion.py`** — 3 SAFE tools (total **101**): `vscode_status`, `vscode_diagnostics`
+  (`path`, `severity` error/warning/info/hint/all, `limit`), `vscode_active_file` (`include_selection`).
+- **`core/fixloop.py`** — `build_prompt(..., diagnostics=None)` "VS Code diagnostics (errors, DATA)" block
+  (redacted, max 15 lines, 1200 chars); `run(..., diag_fn=None)` har iteration `_companion_diags(proj)`
+  (companion absent/error → khali list, loop nahi rukta); result `diagnostics` count + journal `iter`
+  mein `companion_diag`.
+- **`core/approvals/sources.py`** — `detect_source(title, process, companion_fn=None)`: title/process/
+  app profile se na mile aur window VS Code jaisi ho to companion se `agent_source()` (sirf jab exactly ek
+  known agent active ho; warna `unknown`).
+- **`core/config.py`** — `vscode_companion` defaults (`enabled`, `port_file`, `token_file`, `timeout`,
+  `max_selection_chars`, `max_diagnostics`, `max_message_chars`).
+- **`brain/rule_brain.py`** — phrases: `vscode status`, `vscode errors dikhao`, `vscode diagnostics`,
+  `vscode ki active file dikhao`, `kaunsi file khuli hai`, `active file batao`, `errors dikhao`.
+- **`ui/doctor.py`** — **VS Code Companion (Phase 14.4)** section (endpoint files, live, active file,
+  diagnostics, terminal capture, agents).
+- **`docs/VSCODE_COMPANION.md`** — install steps (T14), routes, safety, troubleshooting.
+
+**Safety:** read-only server (GET only, POST → 405), token + Host check, loopback only, endpoint files
+user profile mein (settings.json mein nahi), deny_read selection/diagnostics kabhi nahi, redact +
+truncate, whitelisted routes, fix loop prompt redacted, approval source guess nahi (sirf single active).
+
+**Demo (real):** asli `extension.js` Node v22 + fake VS Code API (VS Code 1.151.0) mein chala →
+`/health` + endpoint files (port 55722, token len 48); `vscode_status` → "chal raha hai … Active file:
+E:/MYBuddy/main.py, python (line 2:6), Open editors: 2 (1 dirty), Diagnostics: error 2, warning 1,
+Terminal capture: supported, Agents: copilot (single active)"; `vscode_diagnostics` → calc.py error
+"Undefined name add (api_key=[REDACTED:openai])" + 1 denied (.env) skipped; `vscode_active_file` →
+selection redacted; `/terminal` → `pytest -q` exit 1 output tail; `detect_source("Code - main.py",
+"Code.exe")` → `copilot`; POST `/state` → 405; galat token → 401; Buddy galat token par saaf message;
+deactivate par port file gayab. (Real VS Code install + reload = T14 user ka kaam.)
+
+**Tests:** `tests/test_vscode_companion.py` **90 tests** (config/clamps, endpoint errors, transport
+401/404/500/invalid JSON/ok:false/raises/whitelist, active file redact/truncate/denied/include_selection,
+diagnostics filter/severity/path/denied/redact/limit/junk, editors/workspace/terminal/agents/status,
+project filter, real loopback HTTP (token/host header, wrong token, big response, not JSON, server down),
+3 tools via executor + args + output, RuleBrain phrases, fix loop prompt + diag_fn + journal + default
+absent, source hint, doctor section, extension static safety + package.json + docs). Existing
+`test_approvals_rules` / `test_apps` detect_source tests companion ke liye deterministic kiye gaye.
+Suite: **1482 OK (2 skipped)** (1392 → 1482, +90).
+
+**Ledger:** T14 status update — extension + bridge + docs ready; install/reload aap ke VS Code mein.

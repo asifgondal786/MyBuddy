@@ -166,10 +166,13 @@ hain jo aap hi kar sakte ho. Ledger aakhri baar Phase 14.6 (final handover) par 
      copy karo (ya `vscode_companion/` ke andar `README.md` ke steps follow karo).
   3. VS Code mein `Ctrl+Shift+P` → `Developer: Reload Window`.
   4. Status bar mein "Buddy" dikhna chahiye; Buddy side port/token file khud padh leta hai.
-- **Verify:** `python main.py "vscode companion status"` → connected + workspace; `vscode_active_file`
-  current file ka naam bataye; `vscode_diagnostics` errors/warnings count dikhaye.
-- **Blocks:** 14.4 ka live diagnostics (aur 13.6 fix loop ka behtar diagnostics source).
-- **Status:** open (14.4 extension + Buddy bridge ready; install aap ke VS Code mein)
+- **Verify:** `python main.py "vscode status"` → "chal raha hai" + VS Code version; `vscode_active_file`
+  current file ka naam bataye; `vscode_diagnostics` errors/warnings count dikhaye; `--doctor` ke
+  **VS Code Companion (Phase 14.4)** section mein "live" dikhe.
+- **Blocks:** 14.4 ka live diagnostics (aur 13.6 fix loop ka preferred diagnostics source + approval
+  source hint).
+- **Status:** open (14.4 extension `vscode_companion/` + bridge + `docs/VSCODE_COMPANION.md` ready;
+  install + Reload Window sirf aap ke VS Code mein ho sakta hai)
 
 ### T15 — Ollama + chhota local model (optional)
 - **Kaam:** agar aap chahte ho ke Buddy kabhi kabhi local LLM se bhi samjhe (hybrid brain), to Ollama install

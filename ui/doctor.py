@@ -365,6 +365,36 @@ def browser_section() -> list[tuple[bool | None, str, str]]:
     return rows
 
 
+def companion_section() -> list[tuple[bool | None, str, str]]:
+    """VS Code companion (Phase 14.4): config, endpoint files, live status."""
+    from core import vscode_bridge
+
+    c = vscode_bridge.companion_config()
+    rows: list[tuple[bool | None, str, str]] = []
+    if not c["enabled"]:
+        rows.append((None, "companion", "disabled (vscode_companion.enabled=false)"))
+        return rows
+    ep = vscode_bridge.read_endpoint(c)
+    rows.append((True, "endpoint files", f"{ep.get('port_file')} / {ep.get('token_file')}"))
+    if not ep.get("ok"):
+        rows.append((None, "companion", ep.get("error") or "band hai — extension install karo (T14)"))
+        return rows
+    rows.append((True, "endpoint", f"mila: 127.0.0.1:{ep['port']} (port + token file maujood)"))
+    res = vscode_bridge.CompanionClient().status()
+    if not res.get("ok"):
+        rows.append((None, "live", f"connect nahi hua — {res.get('error')}"))
+        return rows
+    rows.append((True, "live", f"VS Code {res.get('vscode') or '?'}, companion {res.get('version') or '?'}"))
+    rows.append((True, "active file", res.get("active_file") or "koi nahi"))
+    cnt = res.get("counts") or {}
+    rows.append((True, "diagnostics", f"error {cnt.get('error', 0)}, warning {cnt.get('warning', 0)} "
+                                      f"({res.get('editors', 0)} editors khule)"))
+    rows.append((True, "terminal capture", "supported (read-only, aakhri 5)"
+                 if res.get("terminal_supported") else "is VS Code mein nahi — skip"))
+    rows.append((True, "agents", res.get("source") or "koi single active agent nahi — approval source hint: unknown"))
+    return rows
+
+
 def todo_section() -> tuple[bool | None, str, str, list[str]]:
     """'Ab kya karna baqi hai' — docs/USER_TODO.md ke open items, priority order mein.
 
@@ -496,6 +526,13 @@ def doctor() -> int:
             _line(ok, label, detail)
     except Exception as e:  # browser toote to doctor na mare
         _line(False, "browser", f"{type(e).__name__}: {e}")
+
+    print("\nVS Code Companion (Phase 14.4)")
+    try:
+        for ok, label, detail in companion_section():
+            _line(ok, label, detail)
+    except Exception as e:  # companion toote to doctor na mare
+        _line(False, "companion", f"{type(e).__name__}: {e}")
 
     print("\nApprovals (Phase 13.3)")
     try:

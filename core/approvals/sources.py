@@ -28,7 +28,25 @@ def _from_app_profile(title: str, process: str) -> str:
     return ""
 
 
-def detect_source(title: str = "", process: str = "") -> str:
+def _looks_like_vscode(title: str, process: str) -> bool:
+    t = (title or "").lower()
+    p = (process or "").lower()
+    return ("visual studio code" in t or "code.exe" in p or p == "code"
+            or " - visual studio code" in t)
+
+
+def _companion_source() -> str:
+    """VS Code companion (Phase 14.4): exactly ek known agent active ho to uska source, warna ""."""
+    try:
+        from core import vscode_bridge
+
+        res = vscode_bridge.CompanionClient().agent_source()
+        return res if res in ("copilot", "cline", "claude-code") else ""
+    except Exception:
+        return ""
+
+
+def detect_source(title: str = "", process: str = "", companion_fn=None) -> str:
     t = (title or "").lower()
     p = (process or "").lower()
     if "claude" in t or "claude" in p:
@@ -37,7 +55,18 @@ def detect_source(title: str = "", process: str = "") -> str:
         return "cline"
     if "copilot" in t or "copilot" in p:
         return "copilot"
-    return _from_app_profile(title, process) or "unknown"
+    src = _from_app_profile(title, process)
+    if src:
+        return src
+    if _looks_like_vscode(title, process):
+        fn = companion_fn or _companion_source
+        try:
+            src = fn() or ""
+        except Exception:
+            src = ""
+        if src in ("copilot", "cline", "claude-code"):
+            return src
+    return "unknown"
 
 
 def normalize_sources(raw) -> tuple[str, ...]:

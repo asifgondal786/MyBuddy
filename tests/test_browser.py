@@ -84,7 +84,7 @@ class FakeBackend:
         self.url, self.title = final, page["title"]
         self.tabs_list = [{"index": 0, "title": self.title, "url": final, "active": True}]
         self.calls.append(("open", url))
-        return {"ok": True, "url": final, "title": self.title, "password_field": page["password_field"]}
+        return {"ok": True, "url": final, "title": self.title, "pw_field": page["password_field"]}
 
     def read(self, max_chars=6000):
         bad = self._bad("read")
@@ -93,7 +93,7 @@ class FakeBackend:
         p = self._cur()
         self.calls.append(("read", max_chars))
         return {"ok": True, "url": self.url, "title": self.title, "text": p["text"][:max_chars + 1],
-                "password_field": p["password_field"]}
+                "pw_field": p["password_field"]}
 
     def find(self, query, role="", limit=20):
         bad = self._bad("find")

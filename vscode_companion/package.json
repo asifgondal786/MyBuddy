@@ -1,0 +1,29 @@
+{
+  "name": "buddy-companion",
+  "displayName": "Buddy Companion",
+  "description": "Buddy (JARVIS) ke liye read-only local bridge: active file, selection, diagnostics, open editors, workspace folders, agent hint. Koi edit / run / send / POST nahi.",
+  "version": "0.1.0",
+  "publisher": "buddy-local",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "buddyCompanion.status",
+        "title": "Buddy Companion: Status dikhao"
+      },
+      {
+        "command": "buddyCompanion.restart",
+        "title": "Buddy Companion: Server restart karo"
+      }
+    ]
+  }
+}

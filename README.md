@@ -94,7 +94,7 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (1392 tests — Phase 14.3 tak)
+Tests: `python -m unittest discover -s tests -t .`  (1482 tests — Phase 14.4 tak)
 
 ## Secrets, repo hygiene, hotkey conflict (Phase 13.0b)
 - **`core/redact.py`** — ek hi jagah secrets chhupana: tokens, `Bearer`, URL credentials,
@@ -365,6 +365,38 @@ Phase 14 ka poora record: [docs/PHASE_14.md](docs/PHASE_14.md). Step 14.0 mein:
 - Real demo (is PC par, local test page): open → read → find → type Email → password refused → select →
   click "Say Hello" → read reflects email → click "Submit" (confirm) → link navigation → screenshot
   (no-save + saved) → tabs → PayPal refused → close (allow-list clear). Tests fake backend se.
+
+### VS Code companion (Phase 14.4) — `vscode_companion/`, `core/vscode_bridge.py`
+- **Extension (plain JS, koi npm nahi):** `vscode_companion/` (`package.json`, `extension.js`, `README.md`)
+  — read-only local server sirf `127.0.0.1` par random port, har request par random token
+  (`X-Buddy-Token`), `Host` check. Port/token **settings.json mein nahi** — user profile ke
+  `~/.buddy/vscode_companion.port` / `.token` files mein (env `BUDDY_COMPANION_DIR` se badal sakta hai).
+  Koi POST route / edit / command / send **nahi**.
+- **Routes (GET only):** `/health`, `/state`, `/active_file` (path, language, dirty, cursor, selection),
+  `/editors`, `/diagnostics` (`vscode.languages.getDiagnostics`), `/workspace`, `/terminal` (aakhri 5
+  shell commands ka output tail — VS Code 1.151 ke stable shell-integration API se, warna `supported:false`),
+  `/agents` (installed/active Copilot/Cline/Claude Code + single active source hint).
+- **Buddy client (`core/vscode_bridge.py`):** stdlib + DI; sirf whitelisted routes; loopback proxy bypass;
+  response size cap; `deny_read` respected (denied file ka selection/diagnostics **kabhi nahi**), text par
+  `redact` + truncate.
+- **3 tools (total 101):** `vscode_status`, `vscode_diagnostics` (`path`, `severity`, `limit`),
+  `vscode_active_file` (`include_selection`) — sab SAFE.
+- **Phrases:** `vscode status`, `vscode errors dikhao`, `vscode diagnostics`, `vscode ki active file dikhao`,
+  `kaunsi file khuli hai`, `active file batao`, `errors dikhao`.
+- **Fix loop hook (13.6):** har iteration companion se project ki error diagnostics leta hai (preferred
+  source) → prompt mein "VS Code diagnostics (errors, DATA)" (redacted, max 15); companion band ho to
+  khali list — loop waisa hi chalta hai. Result `diagnostics` count + journal `companion_diag`.
+- **Approval source hint:** `detect_source()` VS Code window par companion se source leta hai jab exactly
+  ek known agent extension active ho (warna `unknown` — guess nahi).
+- **Doctor:** **VS Code Companion (Phase 14.4)** section (endpoint files, live status, active file,
+  diagnostics, terminal capture, agents).
+- **Install (T14 — user):** `vscode_companion/` ko `%USERPROFILE%\.vscode\extensions\buddy-local.buddy-companion-0.1.0\`
+  copy karo → VS Code `Developer: Reload Window` → `Buddy Companion: Status dikhao`. Details:
+  `docs/VSCODE_COMPANION.md`.
+- Demo (real): asli `extension.js` Node + fake VS Code API mein chala → Buddy bridge real HTTP par
+  `/state`, `/diagnostics` (secret redacted, `.env` diagnostics skip), `/terminal`, `/agents` → approval
+  source `copilot`; POST → 405, galat token → 401; deactivate par port file hat gayi. Tests fake http +
+  loopback server se.
 
 ## Apps control + Allow dialogs (Phase 11)
 Buddy tumhari khuli apps dekhta hai, kisi ko saamne laata hai, aur usme keys bhej sakta hai.
@@ -655,6 +687,7 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)
 | `voice` | (14.2) `{wake_aliases: [buddy, badi, body, buddi], wake_threshold: 0.55, confirm_below_threshold: 0.35, spoken_confirm: false, push_to_talk: false, push_to_talk_hotkey: "ctrl+alt+space", confirm_timeout: 8.0, stats_file, tuning_file, phrase_log_size: 20}` |
 | `sensitive_domains` | (14.3) extra sensitive-domain patterns (defaults `core/browser/guard.py`: bank/payment/crypto/password manager/webmail/gov) |
 | `browser` | (14.3) `{channel: "auto"\|"chrome"\|"msedge", profile_dir: "memory/browser_profile", allowed_domains: [], allow_downloads: false, max_page_chars: 6000}` |
+| `vscode_companion` | (14.4) `{enabled: true, timeout: 1.5, max_selection_chars: 2000, max_diagnostics: 50, max_message_chars: 300}` + endpoint files `~/.buddy/vscode_companion.port` / `~/.buddy/vscode_companion.token` (config keys `port_file`, `token_file`) |
 
 ## Final handover (Phase 13.7)
 

@@ -262,3 +262,24 @@ Kuch bhi ghalat lage to: `approvals pause` / `index pause` / `fix loop rok do` /
 - **Kill switch / paused guard:** browser ke saare actions band (sirf `browser band karo` chalta hai).
 - Doctor ke **Browser (Phase 14.3)** section mein playwright, channel, profile, sensitive domains count,
   session allow-list aur downloads status dikhta hai.
+
+## 12) Phase 14.4 — VS Code companion (read-only bridge)
+
+- **Kya hai:** `vscode_companion/` ek chhoti plain-JS VS Code extension hai. Ye Buddy ko sirf **padhne**
+  deti hai: active file, selection, open editors, errors/warnings (diagnostics), workspace folders,
+  aakhri terminal commands ka output (agar VS Code support kare), aur kaun sa AI agent extension active hai.
+  Kuch **edit / run / send** nahi karta.
+- **Install (T14):** `vscode_companion/` folder `%USERPROFILE%\.vscode\extensions\buddy-local.buddy-companion-0.1.0\`
+  par copy karo → VS Code `Ctrl+Shift+P` → **Developer: Reload Window**. Phir **Buddy Companion: Status
+  dikhao** command se check karo. Poora guide: `docs/VSCODE_COMPANION.md`.
+- **Security:** server sirf `127.0.0.1` par, random port + random token (`~/.buddy/` files mein — settings.json
+  mein kuch nahi). Sirf GET. `.env`/keys wali files ka content Buddy ko kabhi nahi milta (deny_read),
+  text redact hota hai.
+- **Phrases:** `vscode status`, `vscode errors dikhao`, `vscode diagnostics`, `vscode ki active file
+  dikhao`, `kaunsi file khuli hai`, `active file batao`.
+- **Fix loop (13.6):** ab Copilot ko prompt mein VS Code ke asli errors bhi jate hain (redacted) —
+  "VS Code diagnostics (errors, DATA)". Companion band ho to bhi loop pehle jaisa chalta hai.
+- **Approval source:** VS Code ka window ho aur sirf ek agent (Copilot/Cline/Claude Code) active ho to
+  Buddy wo source maan leta hai; do ya zyada hon to "unknown" (guess nahi).
+- **Doctor:** **VS Code Companion (Phase 14.4)** section — endpoint files, live status, active file,
+  diagnostics count, terminal capture, agents.

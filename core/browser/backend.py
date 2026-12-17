@@ -231,7 +231,7 @@ class PlaywrightBackend:
             except Exception:
                 pass
             pw_field = page.locator("input[type=password]").count() > 0
-            return {"ok": True, "url": page.url or url, "title": _safe_title(page), "password_field": pw_field}
+            return {"ok": True, "url": page.url or url, "title": _safe_title(page), "pw_field": pw_field}
         try:
             return self._call(_do, timeout=35.0)
         except Exception as e:
@@ -246,7 +246,7 @@ class PlaywrightBackend:
                 text = ""
             pw_field = page.locator("input[type=password]").count() > 0
             return {"ok": True, "url": page.url or "", "title": _safe_title(page),
-                    "text": (text or "").strip()[:max_chars + 1], "password_field": pw_field}
+                    "text": (text or "").strip()[:max_chars + 1], "pw_field": pw_field}
         try:
             return self._call(_do, timeout=20.0)
         except Exception as e:

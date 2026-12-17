@@ -337,6 +337,17 @@ RULES: list[tuple[str, object]] = [
     (r"index se hatao (?P<path>.+)",
      lambda m, t: Action("index_forget", {"path": _q(m.group("path"))})),
 
+    # ---- VS Code companion (Phase 14.4) ---- (browser/app/screen rules se pehle)
+    (r"(?:vscode|vs code) (?:ka )?(?:companion )?(?:status|haal)(?: dikhao| batao| show)?|"
+     r"companion (?:ka )?(?:status|haal)(?: dikhao| batao)?",
+     _opt("vscode_status")),
+    (r"(?:vscode|vs code) (?:ke |ki )?(?:errors?|diagnostics?|masail)(?: dikhao| batao| list karo| show)?|"
+     r"(?:vscode|vs code) (?:diagnostics|errors)|(?:errors?|diagnostics?) dikhao",
+     _opt("vscode_diagnostics")),
+    (r"(?:vscode|vs code) (?:ki |ke )?(?:active|khuli|current) file(?: dikhao| batao| show)?|"
+     r"kaunsi file (?:khuli|active) hai|active file (?:dikhao|batao|kaunsi hai)",
+     _opt("vscode_active_file")),
+
     # ---- browser control (Phase 14.3) ---- (app/screen/open rules se pehle)
     (rf"browser (?:me(?:in)?\s+|par\s+)?{_BROWSER_URL} (?:kholo|khol do|open karo|open|jao|ja do)",
      _browser_open),
