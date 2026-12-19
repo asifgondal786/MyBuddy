@@ -52,6 +52,9 @@ DEFAULTS: dict[str, Any] = {
     "capability_override": "",
     # Phase 13: redact ke upar extra regex (apne secrets ke liye)
     "redact_extra_patterns": [],
+    # Phase 14.7: secret-jaisi values jo sirf placeholder hain (warning/confirm_secrets nahi;
+    # redaction phir bhi chalti hai — value kabhi print nahi hoti). Apni values yahan add karo.
+    "known_placeholders": ["ollama", "dummy", "local", "none", "sk-xxx"],
     # Phase 13: deny_read ke upar extra globs (defaults hamesha lagte hain)
     "deny_read": [],
     # Phase 13.1: VS Code settings.json (khali = %APPDATA%\Code\User\settings.json dhoondo)

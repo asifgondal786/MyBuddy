@@ -5,6 +5,8 @@ clipboard bridge, error messages — pehle yahan se guzarta hai.
 
 Secret ki VALUE kabhi wapas nahi hoti: sirf `[REDACTED:<kind>]` ya key ka naam.
 `find_secrets()` sirf kind + line batata hai (value nahi) — repo scan isi ko use karta hai.
+Config `known_placeholders` (jaise ollama, dummy, local, none, sk-xxx) wali values "placeholder"
+kehlati hain: warning/confirm_secrets ki zaroorat nahi, magar redaction phir bhi chalti hai.
 """
 from __future__ import annotations
 
@@ -61,6 +63,9 @@ _BENIGN = {
 }
 
 
+DEFAULT_PLACEHOLDERS: tuple[str, ...] = ("ollama", "dummy", "local", "none", "sk-xxx")
+
+
 @dataclass(frozen=True)
 class SecretHit:
     """Kahan secret mila — value NAHI (woh kabhi bahar nahi jati). `name` = key/pair ka naam."""
@@ -69,6 +74,35 @@ class SecretHit:
     line: int
     col: int
     name: str = ""
+    placeholder: bool = False
+
+
+def known_placeholders() -> set[str]:
+    """Config `known_placeholders` (lowercase, stripped) — in values par warning/confirm nahi."""
+    try:
+        from core.config import cfg
+
+        raw = cfg.get("known_placeholders", DEFAULT_PLACEHOLDERS)
+    except Exception:
+        raw = DEFAULT_PLACEHOLDERS
+    if raw is None:
+        raw = DEFAULT_PLACEHOLDERS
+    if isinstance(raw, str):
+        raw = raw.split(",")
+    out: set[str] = set()
+    for item in raw:
+        val = str(item).strip().strip("\"'").lower()
+        if val:
+            out.add(val)
+    return out
+
+
+def is_placeholder(value: str) -> bool:
+    """Value `known_placeholders` mein barabar hai? (case-insensitive, quotes/space ignore)"""
+    if not isinstance(value, str):
+        return False
+    val = value.strip().strip("\"'").lower()
+    return bool(val) and val in known_placeholders()
 
 
 def _extra() -> tuple[re.Pattern, ...]:
@@ -165,8 +199,21 @@ def redact(text: str) -> str:
     return _redact_pairs(out)
 
 
-def find_secrets(text: str) -> list[SecretHit]:
-    """Konsi line par kaunsa secret jaisa pattern hai (value ke bagair, naam ke saath)."""
+def _secret_value(kind: str, m: re.Match) -> str:
+    """Hit ki asli value (sirf placeholder compare ke liye — kabhi bahar nahi jati)."""
+    if kind == "kv":
+        return m.group("val")
+    if kind in ("bearer", "url_creds"):
+        return m.group(2)
+    return m.group(0)
+
+
+def find_secrets(text: str, include_placeholders: bool = False) -> list[SecretHit]:
+    """Konsi line par kaunsa secret jaisa pattern hai (value ke bagair, naam ke saath).
+
+    Placeholder values (`known_placeholders`) default mein skip hoti hain; `include_placeholders=True`
+    par woh `placeholder=True` ke saath aati hain (warning nahi, sirf report ke liye).
+    """
     if not isinstance(text, str) or not text:
         return []
     hits: list[SecretHit] = []
@@ -184,11 +231,14 @@ def find_secrets(text: str) -> list[SecretHit]:
                 value = m.group("val")
                 if not is_sensitive_key(m.group("key")) or _HARMLESS.match(value) or _CODEY.search(value):
                     continue
+            ph = is_placeholder(_secret_value(kind, m))
+            if ph and not include_placeholders:
+                continue
             start = m.start()
             line = text.count("\n", 0, start) + 1
             col = start - (text.rfind("\n", 0, start) + 1) + 1
             name = m.group("key") if kind == "kv" else pair_for(start)
-            hits.append(SecretHit(kind, line, col, name))
+            hits.append(SecretHit(kind, line, col, name, ph))
 
     # Sensitive naam wale pair jinki value kisi token pattern se match nahi hui.
     for pname, vs, ve in pairs:
@@ -196,12 +246,20 @@ def find_secrets(text: str) -> list[SecretHit]:
             continue
         if any(vs <= h_pos < ve for h_pos in _hit_offsets(text, hits)):
             continue
+        ph = is_placeholder(text[vs:ve])
+        if ph and not include_placeholders:
+            continue
         line = text.count("\n", 0, vs) + 1
         col = vs - (text.rfind("\n", 0, vs) + 1) + 1
-        hits.append(SecretHit("pair", line, col, pname))
+        hits.append(SecretHit("pair", line, col, pname, ph))
 
     hits.sort(key=lambda h: (h.line, h.col))
     return hits
+
+
+def placeholder_names(text: str) -> list[str]:
+    """Placeholder values ke sirf naam (value kabhi nahi)."""
+    return sorted({h.name or h.kind for h in find_secrets(text, include_placeholders=True) if h.placeholder})
 
 
 def _hit_offsets(text: str, hits: list[SecretHit]) -> list[int]:

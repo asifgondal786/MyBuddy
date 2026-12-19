@@ -33,7 +33,10 @@ class LedgerItem:
 
     @property
     def is_open(self) -> bool:
-        return not self.status.lower().startswith(("done", "ho gaya", "band"))
+        st = self.status.lower()
+        if re.match(r"^(?:n/?a\b|not applicable\b|skip\b)", st):
+            return False
+        return not st.startswith(("done", "ho gaya", "band"))
 
     @property
     def short_kaam(self) -> str:

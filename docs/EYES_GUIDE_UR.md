@@ -142,6 +142,7 @@ Global auto-approve / Bypass Approvals / Autopilot kehne par Buddy **saaf mana**
 |---|---|---|
 | `deny_read` | `[]` | upar extra globs jo padhne/search se block hon |
 | `redact_extra_patterns` | `[]` | redact ke upar apne regex |
+| `known_placeholders` | `ollama, dummy, local, none, sk-xxx` | secret-jaisi placeholder values — warning/confirm_secrets nahi, redaction phir bhi |
 | `sensitive_windows` | `[]` | sensitive window title/process globs (upar extra) |
 | `ui_synonyms` | `{}` | button naam synonyms (`{"allow": [...], "deny": [...]}`) |
 | `vscode_settings_path` | `""` | khali = `%APPDATA%\Code\User\settings.json` |
@@ -167,14 +168,15 @@ Global auto-approve / Bypass Approvals / Autopilot kehne par Buddy **saaf mana**
 
 Poori list: [USER_TODO.md](USER_TODO.md). Zaroori tarteeb:
 
-1. **T1 (zaroori):** `ANTHROPIC_AUTH_TOKEN` aur `cline.openAiApiKey` rotate karo, env vars mein rakho.
-2. **T2 (zaroori):** `Ctrl+Alt+B` kisi aur app ne pakra hai — naya hotkey chuno (`--hotkey-check ctrl+alt+j`).
-3. **T4/T5 (behtar):** `safe-dev` apply karo; Cline / Claude Code ke permission modes check karo.
-4. **T7/T8 (behtar):** `memory/approval_rules.json` banao (example copy) aur live test karo.
-5. **T9/T10 (behtar):** `index_roots` set karke `index_build`; clipboard bridge apne chat mein paste karke test.
-6. **T11 (optional):** fix loop real Copilot adapter — sirf throw-away repo par, `fix_loop_enabled=true`.
+1. **T4/T5 (behtar):** `safe-dev` apply karo; Cline / Claude Code ke permission modes check karo.
+2. **T7/T8 (behtar):** `memory/approval_rules.json` review + apni marzi se allow rules; live test karo.
+3. **T9/T10 (behtar):** `index_roots` review; clipboard bridge apne chat mein paste karke test.
+4. **T12/T13/T14 (behtar):** VS Code + Copilot Chat probe; browser profile manual login; companion install.
+5. **T16/T17 (behtar):** mic calibration; `apps.json` review + sensitive apps mark.
+6. **T11/T15 (optional):** fix loop real Copilot adapter; Ollama local model.
 
-Ho chuke: **T3** (`auto_allow`/`legacy_allow` off confirm) aur **T6** (`accessibilitySupport: "on"` apply).
+**T1 N/A** — user ke paas koi API key nahi, local-only setup (ledger ke "Done / N/A" mein).
+Ho chuke: **T2**, **T3**, **T6**.
 
 ---
 
@@ -319,6 +321,19 @@ Kuch bhi ghalat lage to: `approvals pause` / `index pause` / `fix loop rok do` /
 - **Zip:** `dist/buddy_phase14.zip` — sirf tracked code/docs (koi runtime memory/logs/config/secret nahi).
 - **Idle numbers:** `ui.service` + `ui.panel` + `ui.doctor` ~31 MB RSS / ~180 ms; extras ~27 MB / ~98 ms;
   baseline 23 MB — sab 80 MB se neeche; Playwright/OCR/index/watchdog import par load nahi hote.
-- **Red-team:** `tests/test_redteam.py` (53) + `tests/test_redteam14.py` (44) = 97 tests; total 1724 tests OK.
-- **Aap ke baqi kaam:** `docs/USER_TODO.md` (T1 zaroori; T4, T5, T7, T8, T9, T10, T12, T13, T14, T16, T17
-  behtar; T11, T15 optional) — `--doctor` ke aakhri section mein bhi dikhte hain.
+- **Red-team:** `tests/test_redteam.py` (53) + `tests/test_redteam14.py` (44) = 97 tests; total 1747 tests OK.
+- **Aap ke baqi kaam:** `docs/USER_TODO.md` (T4, T5, T7, T8, T9, T10, T12, T13, T14, T16, T17 behtar;
+  T11, T15 optional; **T1 N/A** — local-only, koi API key nahi) — `--doctor` ke aakhri section mein bhi dikhte hain.
+
+
+## 15) Addendum — T1 N/A + `known_placeholders`
+
+- **T1 = N/A:** user ke paas koi API key nahi, local-only setup — T1 ledger ke "Done / N/A" mein hai,
+  open items / "zaroori" / "pehle karo" mein dobara nahi dikhega.
+- **Config `known_placeholders`** (default: `ollama`, `dummy`, `local`, `none`, `sk-xxx`): agar secret-jaisi
+  value in mein se kisi ke barabar ho (case-insensitive) to woh **placeholder** kehlati hai — `vscode_approvals_apply`
+  ko `confirm_secrets` ki zaroorat nahi, repo/doctor scan warning nahi deta. **Redaction phir bhi chalti hai**:
+  value kabhi print nahi hoti (`[REDACTED]`).
+- **Doctor:** Repo section mein nayi line `placeholders  N known (warning nahi): ...`.
+- **Apni placeholder values add karni hon** to `config.json` mein `"known_placeholders": ["ollama", ...]`
+  list edit karo (khali list = placeholder detection off).

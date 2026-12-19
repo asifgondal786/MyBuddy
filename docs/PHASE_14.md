@@ -15,6 +15,7 @@ sirf user kar sakta hai wo `docs/USER_TODO.md` (T1–T17) mein.
 | 14.4 | VS Code companion extension (`vscode_companion/`) + `core/vscode_bridge.py` + `vscode_status/diagnostics/active_file` | **ho gaya** |
 | 14.5 | Daily-driver extras: morning brief, error explainer, dev env doctor, scheduler/watcher, panel polish, session replay/undo | **ho gaya** |
 | 14.6 | Hardening/handover: red-team, idle numbers, doctor sections, `docs/BUDDY_GUIDE_UR.md`, `dist/buddy_phase14.zip`, final report | **ho gaya** |
+| 14.7 | Addendum: T1 N/A (local-only, koi API key nahi) + config `known_placeholders` (placeholder values par warning/`confirm_secrets` nahi, redaction phir bhi) | **ho gaya** |
 
 ## Security rules (poori phase par lagu)
 
@@ -471,21 +472,48 @@ watcher on karna aap ki config marzi hai, default OFF).
 `scripts/check_repo.py`: 172 tracked files, ignore list theek, tracked files mein secret-jaisa kuch nahi.
 
 **Aap ke open items (priority order — tafseel `docs/USER_TODO.md`):**
-1. **T1 (zaroori)** — Secrets rotate karo (`ANTHROPIC_AUTH_TOKEN`, `cline.openAiApiKey` → providers par
-   rotate, `setx` user env var, `settings.json` se hatao); verify `--doctor` Repo scan saaf.
-2. **T4 (behtar)** — `safe-dev` approvals apply (`vscode approvals set karo` → confirm → selftest).
-3. **T5 (behtar)** — Cline / Claude Code permission modes check (koi auto-approve/YOLO on na ho).
-4. **T7 (behtar)** — `approval_rules.json` review + apni marzi se allow rules → `approvals resume`.
-5. **T8 (behtar)** — Approval Guard live test (VS Code + Copilot `pytest` → `approvals journal dikhao`).
-6. **T9 (behtar)** — `index_roots` review + zaroorat par `index banao`.
-7. **T10 (behtar)** — Clipboard bridge live test (`AI se poocho: …` → paste → `jawab liya`).
-8. **T12 (behtar)** — VS Code + Copilot Chat + `--probe --vscode-tree`.
-9. **T13 (behtar)** — Automation browser profile mein ek dafa manually login.
-10. **T14 (behtar)** — VS Code companion extension install + reload (`docs/VSCODE_COMPANION.md`).
-11. **T16 (behtar)** — Live mic calibration (`--mic --calibrate`).
-12. **T17 (behtar)** — `apps.json` proposals review + sensitive apps mark.
-13. **T11 (optional)** — Fix loop real Copilot adapter (throw-away repo).
-14. **T15 (optional)** — Ollama + chhota local model.
+1. **T4 (behtar)** — `safe-dev` approvals apply (`vscode approvals set karo` → confirm → selftest).
+2. **T5 (behtar)** — Cline / Claude Code permission modes check (koi auto-approve/YOLO on na ho).
+3. **T7 (behtar)** — `approval_rules.json` review + apni marzi se allow rules → `approvals resume`.
+4. **T8 (behtar)** — Approval Guard live test (VS Code + Copilot `pytest` → `approvals journal dikhao`).
+5. **T9 (behtar)** — `index_roots` review + zaroorat par `index banao`.
+6. **T10 (behtar)** — Clipboard bridge live test (`AI se poocho: …` → paste → `jawab liya`).
+7. **T12 (behtar)** — VS Code + Copilot Chat + `--probe --vscode-tree`.
+8. **T13 (behtar)** — Automation browser profile mein ek dafa manually login.
+9. **T14 (behtar)** — VS Code companion extension install + reload (`docs/VSCODE_COMPANION.md`).
+10. **T16 (behtar)** — Live mic calibration (`--mic --calibrate`).
+11. **T17 (behtar)** — `apps.json` proposals review + sensitive apps mark.
+12. **T11 (optional)** — Fix loop real Copilot adapter (throw-away repo).
+13. **T15 (optional)** — Ollama + chhota local model.
 
-Done: T2, T3, T6. Scheduler/watcher default OFF — on karna aap ki config marzi hai; `scheduler.allow_dangerous`
-sirf aap set karein.
+Done / N/A: T1 (N/A — local-only, koi API key nahi), T2, T3, T6. Scheduler/watcher default OFF — on karna
+aap ki config marzi hai; `scheduler.allow_dangerous` sirf aap set karein.
+
+
+---
+
+## Step 14.7 (addendum) — T1 N/A + `known_placeholders`
+
+**Kya badla:**
+
+- **`docs/USER_TODO.md`** — T1 open items se hata kar **"Done / N/A"** mein: "N/A — user ke paas koi API key
+  nahi, local-only setup". Open items ab **13** (behtar 11, optional 2, zaroori 0); T1 na open hai, na
+  "zaroori", na "pehle karo". T4 se "T1 ke baad" hata diya.
+- **`core/ledger.py`** — `is_open` ab status `N/A` / `not applicable` / `skip` ko bhi band maanta hai.
+- **`core/config.py`** — naya default `known_placeholders`: `["ollama", "dummy", "local", "none", "sk-xxx"]`.
+- **`core/redact.py`** — `SecretHit.placeholder` flag; `known_placeholders()`, `is_placeholder()`,
+  `find_secrets(text, include_placeholders=False)` (placeholders default mein skip), `placeholder_names()`.
+  Placeholder value bhi **redact hoti hai** (value kabhi print nahi hoti). `has_secret` sirf asli secrets par True.
+- **`tools/vscode.py`** — `placeholder_note()`; `vscode_settings_show` / `vscode_approvals_apply` /
+  `vscode_approvals_reset` / `vscode_approvals_selftest` placeholders ko warning/`confirm_secrets` block nahi
+  karte (sirf asli secrets par). `secret_names` sirf asli secrets deta hai.
+- **`ui/doctor.py`** — Repo section mein nayi line `placeholders  N known (warning nahi): ...`.
+- **Docs:** README (config row, T1 N/A note, open items table), `docs/BUDDY_GUIDE_UR.md`,
+  `docs/EYES_GUIDE_UR.md` (§4 config, §5 list, §15 addendum), ye file.
+- **Note:** user ki asli VS Code settings ko chhua nahi gaya; koi setting khud nahi badli.
+
+**Tests:** +23 (`tests/test_redact.py` 10 placeholder tests, `tests/test_vscode.py` 4, 
+`tests/test_phase14_housekeeping.py` 7 (T1 real ledger mein open nahi, N/A status, doctor section),
+`tests/test_hygiene.py` 2 (placeholder par repo warning nahi)). Full suite: **1747 tests OK**.
+`--doctor`: Repo section mein `placeholders  5 known (warning nahi)` + "Ab kya karna baqi hai"
+**13 open: behtar 11, optional 2** (T1 N/A — open/zaroori/pehle karo mein nahi). `check_repo.py` clean.

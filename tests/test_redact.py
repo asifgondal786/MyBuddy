@@ -195,5 +195,87 @@ class TestWiring(unittest.TestCase):
         self.assertIn("[REDACTED:demo]", res.output)
 
 
+class PlaceholderTests(unittest.TestCase):
+    """known_placeholders: placeholder value par warning nahi, redaction phir bhi."""
+
+    def setUp(self):
+        from core.config import cfg
+
+        self.cfg = cfg
+        self.old = cfg.get("known_placeholders")
+
+    def tearDown(self):
+        self.cfg.set("known_placeholders", self.old)
+
+    def test_default_list_mein_examples(self):
+        for w in ("ollama", "dummy", "local", "none", "sk-xxx"):
+            self.assertIn(w, R.DEFAULT_PLACEHOLDERS)
+
+    def test_is_placeholder_normalize(self):
+        for v in ("ollama", "OLLAMA", "  ollama  ", '"sk-xxx"', "none", "local", "dummy"):
+            self.assertTrue(R.is_placeholder(v), v)
+        for v in ("ollama123", "real-secret", "", "  ", None, "sk-ant-xxxxxxxxxxxx"):
+            self.assertFalse(R.is_placeholder(v), v)
+
+    def test_kv_placeholder_find_secrets_skip(self):
+        text = "api_key=ollama"
+        self.assertEqual(find_secrets(text), [])
+        self.assertFalse(has_secret(text))
+        hits = find_secrets(text, include_placeholders=True)
+        self.assertEqual(len(hits), 1)
+        self.assertTrue(hits[0].placeholder)
+        self.assertEqual((hits[0].kind, hits[0].name), ("kv", "api_key"))
+
+    def test_placeholder_bhi_redact_hoti_hai(self):
+        out = redact("api_key=ollama")
+        self.assertNotIn("ollama", out)
+        self.assertIn(MASK, out)
+        obj = redact_obj({"db_password": "ollama"})
+        self.assertEqual(obj["db_password"], MASK + ":key")
+
+    def test_token_pattern_placeholder(self):
+        with mock.patch.object(R, "_TOKENS", DEMO):
+            self.cfg.set("known_placeholders", ["DEMO-1234"])
+            self.assertEqual(find_secrets("x DEMO-1234"), [])
+            hits = find_secrets("x DEMO-1234", include_placeholders=True)
+            self.assertEqual([(h.kind, h.placeholder) for h in hits], [("demo", True)])
+            out = redact("x DEMO-1234")
+            self.assertNotIn("1234", out)
+            self.assertIn("[REDACTED:demo]", out)
+
+    def test_pair_placeholder(self):
+        text = '{"name": "MY_TOKEN", "value": "ollama"}'
+        self.assertEqual(find_secrets(text), [])
+        hits = find_secrets(text, include_placeholders=True)
+        self.assertEqual([(h.kind, h.name, h.placeholder) for h in hits], [("pair", "MY_TOKEN", True)])
+        out = redact(text)
+        self.assertNotIn("ollama", out)
+        self.assertIn(MASK, out)
+        self.assertEqual(R.placeholder_names(text), ["MY_TOKEN"])
+
+    def test_custom_config_aur_comma_string(self):
+        self.cfg.set("known_placeholders", "foo-bar, my-placeholder")
+        self.assertTrue(R.is_placeholder("FOO-BAR"))
+        self.assertFalse(R.is_placeholder("ollama"))
+        self.assertEqual(find_secrets("api_key=foo-bar"), [])
+        self.assertTrue(has_secret("api_key=ollama"))
+        self.assertEqual(R.known_placeholders(), {"foo-bar", "my-placeholder"})
+
+    def test_khali_list_placeholder_off(self):
+        self.cfg.set("known_placeholders", [])
+        self.assertFalse(R.is_placeholder("ollama"))
+        self.assertTrue(has_secret("api_key=ollama"))
+
+    def test_real_secret_placeholder_nahi(self):
+        hits = find_secrets("api_key=REALVALUE123")
+        self.assertEqual(len(hits), 1)
+        self.assertFalse(hits[0].placeholder)
+        self.assertEqual(R.placeholder_names("api_key=REALVALUE123"), [])
+
+    def test_repr_mein_value_nahi(self):
+        hits = find_secrets("api_key=ollama", include_placeholders=True)
+        self.assertNotIn("ollama", repr(hits))
+
+
 if __name__ == "__main__":
     unittest.main()

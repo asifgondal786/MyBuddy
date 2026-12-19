@@ -63,6 +63,8 @@ Home par **Kill switch** dabao to sab auto behaviour foran band (Approval Guard 
 - `browser` — `{channel: "auto", allowed_domains: [], allow_downloads: false}`; `sensitive_domains` extra patterns.
 - `vscode_companion` — `{enabled: true, timeout: 1.5, max_*}` (extension T14 ke baad live).
 - `voice` — wake aliases/threshold/push-to-talk; `apps_file`, `error_fixes_file`, `index_roots`.
+- `known_placeholders` — secret-jaisi values jo sirf placeholder hain (default: `ollama`, `dummy`, `local`,
+  `none`, `sk-xxx`) — in par warning / `confirm_secrets` nahi, redaction phir bhi chalti hai.
 
 ## 5) Doctor kya dikhata hai
 
@@ -73,16 +75,16 @@ Python, **Packages (optional)**, Brain, State, Window, Repo (secrets scan), **Ey
 
 ## 6) Aap ke baqi kaam (sirf jo aap hi kar sakte ho)
 
-Poori list: `docs/USER_TODO.md` (T1–T17) ya `python main.py --doctor` ka aakhri section.
-Sab se pehle **T1 (zaroori)**: `ANTHROPIC_AUTH_TOKEN` aur `cline.openAiApiKey` ko providers par rotate karo,
-Windows user environment variables mein rakho, `settings.json` se hatao. Phir **T4** (`vscode approvals set karo`),
-**T14** (VS Code companion extension install + reload), **T9** (`index_roots` review), **T10** (clipboard bridge test).
-Optional: T11 (fix loop real Copilot), T15 (Ollama).
+Poori list: `docs/USER_TODO.md` (T4–T17; **T1 N/A** — local-only, koi API key nahi) ya
+`python main.py --doctor` ka aakhri section.
+Sab se pehle **T4** (`vscode approvals set karo`), **T14** (VS Code companion extension install + reload),
+**T9** (`index_roots` review), **T10** (clipboard bridge test). Optional: T11 (fix loop real Copilot), T15 (Ollama).
+T1 (secrets rotate) laagu nahi — ledger ke "Done / N/A" mein hai.
 
 ## 7) Tests aur health
 
 ```
-py -3.11 -m unittest discover -s tests -t .   # 1724 tests (Phase 14.6 tak)
+py -3.11 -m unittest discover -s tests -t .   # 1747 tests (Phase 14.7 tak)
 py -3.11 scripts/check_repo.py                # tracked files mein secret-jaisa kuch nahi
 py -3.11 main.py --doctor
 ```

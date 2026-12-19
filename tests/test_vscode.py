@@ -311,6 +311,56 @@ class TestSecrets(Base):
         self.assertIn("chat.tools.edits.autoApprove", data)
         self.assertEqual(data["editor.fontSize"], 16)  # baqi file waise hi
 
+    def _with_placeholder(self):
+        src = ('{\n'
+               '  "chat.tools.terminal.autoApprove": {\n'
+               '    "MY_API_KEY": "ollama"\n'
+               '  },\n'
+               '  "editor.fontSize": 16\n'
+               '}\n')
+        self.p.write_text(src, encoding="utf-8", newline="")
+        return src
+
+    def test_placeholder_par_confirm_secrets_nahi_chahiye(self):
+        self._with_placeholder()
+        res = self.run_tool("vscode_approvals_apply", {"dry_run": False}, confirm=self.yes)
+        self.assertTrue(res.ok, res.error)
+        self.assertIn("MY_API_KEY", res.output)
+        self.assertIn("Placeholder", res.output)
+        self.assertNotIn("ollama", res.output)
+        data = jsonc.parse(V.read_settings(self.p))
+        self.assertIn("chat.tools.edits.autoApprove", data)
+
+    def test_placeholder_dry_run_warning_nahi(self):
+        self._with_placeholder()
+        res = self.run_tool("vscode_approvals_apply", {"dry_run": True})
+        self.assertTrue(res.ok, res.error)
+        self.assertNotIn("[!] Settings mein secret-jaisi value mili", res.output)
+        self.assertIn("Placeholder values", res.output)
+        self.assertNotIn("ollama", res.output)
+
+    def test_placeholder_show_note_value_nahi(self):
+        self._with_placeholder()
+        res = self.run_tool("vscode_settings_show")
+        self.assertTrue(res.ok, res.error)
+        self.assertIn("MY_API_KEY", res.output)
+        self.assertIn("placeholder", res.output)
+        self.assertNotIn("ollama", res.output)
+
+    def test_placeholder_custom_config_off_par_confirm_chahiye(self):
+        old = cfg.get("known_placeholders")
+        try:
+            cfg.set("known_placeholders", [])
+            self._with_placeholder()
+            before = sha(self.p)
+            res = self.run_tool("vscode_approvals_apply", {"dry_run": False}, confirm=self.yes)
+            self.assertFalse(res.ok)
+            self.assertIn("confirm_secrets=true", res.error)
+            self.assertNotIn("ollama", res.error)
+            self.assertEqual(sha(self.p), before)
+        finally:
+            cfg.set("known_placeholders", old)
+
     def test_show_secret_naam_dikhata_value_nahi(self):
         self.p.write_text('{\n  "some.env": [{"name": "MY_API_KEY", "value": "plainvalue"}],\n'
                           '  "chat.tools.terminal.autoApprove": {"pytest": true}\n}\n', encoding="utf-8")

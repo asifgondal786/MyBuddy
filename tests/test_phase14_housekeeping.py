@@ -281,5 +281,56 @@ class DefaultPolicyTests(unittest.TestCase):
         self.assertEqual(rl[0].action, "ask")
 
 
+class NAStatusTests(unittest.TestCase):
+    def test_na_status_open_nahi(self):
+        for st in ("N/A", "N/A — local-only", "n/a", "not applicable", "skip"):
+            self.assertFalse(ledger.LedgerItem(id="T1", title="x", status=st).is_open, st)
+        for st in ("open", "open — baqi", ""):
+            self.assertTrue(ledger.LedgerItem(id="T4", title="x", status=st).is_open, st)
+
+    def test_na_item_open_section_mein_bhi_open_nahi(self):
+        text = "## Open items\n### T1 — Secrets (zaroori)\n- **Status:** N/A — local-only\n"
+        items = ledger.parse(text)
+        self.assertEqual(len(items), 1)
+        self.assertFalse(items[0].is_open)
+
+
+class RealLedgerT1Tests(unittest.TestCase):
+    def test_t1_open_items_mein_nahi(self):
+        opened = ledger.open_items()
+        ids = [it.id for it in opened]
+        self.assertNotIn("T1", ids)
+        self.assertNotIn("zaroori", [it.priority for it in opened])
+        self.assertEqual(len(opened), 13)
+
+    def test_t1_done_na_section_mein(self):
+        text = (ROOT / "docs" / "USER_TODO.md").read_text(encoding="utf-8")
+        self.assertIn("## Done / N/A", text)
+        done = text.split("## Done / N/A", 1)[1]
+        self.assertIn("### T1", done)
+        self.assertIn("N/A — user ke paas koi API key nahi, local-only setup", done)
+
+    def test_t1_kahin_zaroori_ya_pehle_karo_nahi(self):
+        text = (ROOT / "docs" / "USER_TODO.md").read_text(encoding="utf-8")
+        self.assertNotIn("T1 (zaroori)", text)
+        self.assertNotIn("T1 ke baad", text)
+
+    def test_doctor_todo_section_mein_t1_nahi(self):
+        from ui import doctor
+
+        ok, _, detail, lines = doctor.todo_section()
+        self.assertIs(ok, True)
+        self.assertNotIn("zaroori", detail)
+        self.assertIn("behtar 11", detail)
+        import re
+
+        self.assertFalse(any(re.search(r"\bT1\b", ln) for ln in lines))
+
+    def test_doctor_repo_placeholders_line(self):
+        src = (ROOT / "ui" / "doctor.py").read_text(encoding="utf-8")
+        self.assertIn("known_placeholders", src)
+        self.assertIn("placeholders", src)
+
+
 if __name__ == "__main__":
     unittest.main()

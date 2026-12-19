@@ -22,7 +22,7 @@ from typing import Any
 from core import jsonc
 from core.config import ROOT, cfg
 from core.models import Result, Risk
-from core.redact import find_secrets, redact
+from core.redact import find_secrets, placeholder_names, redact
 from core.registry import register
 from tools.base import Tool, arg
 from tools.files import backup_file
@@ -224,6 +224,14 @@ def secret_warning(names: list[str]) -> str:
             "[!] Settings Sync on ho to yeh file cloud par copy hoti hai — secrets settings.json mein na rakho.")
 
 
+def placeholder_note(names: list[str]) -> str:
+    """Placeholder values (known_placeholders) — warning/confirm_secrets nahi, redaction phir bhi."""
+    if not names:
+        return ""
+    return (f"[i] Placeholder values (warning nahi): {', '.join(names)} — config known_placeholders se match. "
+            "Redaction phir bhi lagti hai (value kabhi print nahi hoti).")
+
+
 # ---------------------------------------------------------------- accessibility preview (13.1b)
 A11Y_SETTING = "editor.accessibilitySupport"
 
@@ -286,7 +294,14 @@ class VscodeSettingsShow(Tool):
         if not shown:
             lines.append("  (koi approval-related key set nahi hai)")
         lines.append(f"Baqi {len(data) - len(shown)} keys chhupayi gayi hain (sirf approval-related dikhtay hain).")
-        lines.append(secret_warning(names) if names else "Secrets: koi secret-jaisa pattern nahi mila.")
+        ph = placeholder_names(text)
+        if names:
+            lines.append(secret_warning(names))
+        elif ph:
+            lines.append("Secrets: koi asli secret nahi — sirf placeholder values (warning nahi).")
+            lines.append(placeholder_note(ph))
+        else:
+            lines.append("Secrets: koi secret-jaisa pattern nahi mila.")
         mgr = load_managed()
         entries = mgr.get("entries") if isinstance(mgr.get("entries"), dict) else {}
         if entries and str(mgr.get("path", "")).lower() == str(p).lower():
@@ -335,10 +350,13 @@ class VscodeApprovalsApply(Tool):
         if not isinstance(before, dict):
             return Result.failure("settings.json ka root object nahi hai, kuch nahi badla.")
         names = secret_names(old)
+        ph = placeholder_names(old)
         diff = redact(unified_diff(old, new, p.name))
         head = [f"VS Code settings: {p}", f"Profile: {profile}"]
         if names:
             head.append(secret_warning(names))
+        elif ph:
+            head.append(placeholder_note(ph))
         if new == old:
             return Result.success("\n".join(head + ["Koi change nahi — sab managed keys pehle se isi value par hain."]),
                                   changed=[], dry_run=dry_run)
@@ -400,9 +418,12 @@ class VscodeApprovalsReset(Tool):
             return Result.failure(f"settings.json JSONC galat hai, kuch nahi badla: {e}")
         diff = redact(unified_diff(old, new, p.name))
         names = secret_names(old)
+        ph = placeholder_names(old)
         head = [f"VS Code settings: {p}", f"Managed keys: {', '.join(entries)}"]
         if names:
             head.append(secret_warning(names))
+        elif ph:
+            head.append(placeholder_note(ph))
         if new == old:
             save_managed({})
             return Result.success("\n".join(head + ["Koi change nahi — keys pehle hi wapas ho chuki thin."]),
@@ -447,6 +468,10 @@ class VscodeApprovalsSelftest(Tool):
             names = secret_names(text)
             if names:
                 lines.append(secret_warning(names))
+            else:
+                ph = placeholder_names(text)
+                if ph:
+                    lines.append(placeholder_note(ph))
         if err:
             lines.append(f"Profiles: {err}")
         elif isinstance(data.get("profiles"), dict) and isinstance(data["profiles"].get("safe-dev"), dict):

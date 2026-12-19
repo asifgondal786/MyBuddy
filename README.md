@@ -94,7 +94,7 @@ Checkbox Windows login pe window kholta hai. `BUDDY` ke baad hi kaam chalta hai,
 Window ka **X** dabane se Buddy band nahi hota — tray mein chala jata hai (**Ctrl+Alt+B** se wapas).
 Optional behtar features: `pip install -r requirements.txt` (psutil, pillow, pyperclip)
 
-Tests: `python -m unittest discover -s tests -t .`  (1724 tests — Phase 14.6 tak)
+Tests: `python -m unittest discover -s tests -t .`  (1747 tests — Phase 14.7 tak)
 
 ## Secrets, repo hygiene, hotkey conflict (Phase 13.0b)
 - **`core/redact.py`** — ek hi jagah secrets chhupana: tokens, `Bearer`, URL credentials,
@@ -302,7 +302,7 @@ Phase 14 ka poora record: [docs/PHASE_14.md](docs/PHASE_14.md). Step 14.0 mein:
   **koi allow rule nahi**; engine mein naya `ask` action (deny > ask > allow) aur `default` sirf `ask`.
 - **`core/ledger.py`** — `docs/USER_TODO.md` ka `## Open items` parse karta hai (priority order).
 - **Doctor** ke aakhir mein **"Ab kya karna baqi hai"** section: open ledger items ek-ek line par
-  (`[zaroori] T1 — ...`), aur Ollama band hone par saaf message (rules se chalega, LLM optional T15).
+  (`[behtar] T4 — ...`), aur Ollama band hone par saaf message (rules se chalega, LLM optional T15).
 
 ### App profiles (Phase 14.1) — `apps.json`
 - **`core/apps.py`** — app profile model + `AppStore` (`memory/apps.json`, config `apps_file`): `id`,
@@ -706,6 +706,7 @@ projects/ projects.json   memory/ (state + buddy.db + routines.json + buddy.ico)
 | `confirm_medium` | medium risk par bhi poocho |
 | `capability_override` | (13.0b) layer zabardasti: `uia`/`ocr`/`keyboard` — sirf testing, khali = probe se |
 | `redact_extra_patterns` | (13.0b) apne secrets ke liye extra regex list (redact ke upar) |
+| `known_placeholders` | (14.7) secret-jaisi values jo sirf placeholder hain — default `ollama`, `dummy`, `local`, `none`, `sk-xxx`; in par warning / `confirm_secrets` nahi, redaction phir bhi chalti hai (value kabhi print nahi hoti) |
 | `deny_read` | (13.0b) deny_read ke upar extra globs (defaults hamesha lagte hain) |
 | `vscode_settings_path` | (13.1) VS Code settings.json ka path (khali = `%APPDATA%\Code\User\settings.json`, Insiders bhi) |
 | `approval_profiles_file` | (13.1) approval profiles ki file (default `memory/approval_profiles.json`) |
@@ -777,11 +778,9 @@ refusal phrases ab bina "vscode" prefix ke bhi refuse hote hain.
 **Dist:** `dist/buddy_phase13.zip` — sirf git-tracked files (code, tests, docs, example rules);
 koi `memory/` runtime file, `logs/`, `backups/`, `config.json`, `.git`, DB ya secret nahi.
 
-**Aapke open items (priority order):** T1 secrets rotate (zaroori) · T2 hotkey conflict
-(zaroori) · T4 safe-dev apply · T5 Cline/Claude Code modes · T7 approval rules banao · T8 live
-guard test · T9 index_roots + index_build · T10 clipboard bridge apne chat mein test · T11 fix
-loop real Copilot adapter (optional). Ho chuke: T3, T6. Har item ka copy-paste steps
-[docs/USER_TODO.md](docs/USER_TODO.md) mein hai.
+**Aapke open items:** current list [docs/USER_TODO.md](docs/USER_TODO.md) mein hai (T1 **N/A** —
+local-only, koi API key nahi; open: T4, T5, T7, T8, T9, T10, T11, T12, T13, T14, T15, T16, T17).
+Ho chuke: T2, T3, T6. Har item ka copy-paste steps ledger mein hai.
 
 ## Final handover (Phase 14.6)
 
@@ -794,7 +793,7 @@ Ek page ka Roman Urdu guide: [docs/BUDDY_GUIDE_UR.md](docs/BUDDY_GUIDE_UR.md). T
 push-to-talk (14.2); controlled browser via Playwright optional (14.3); VS Code companion read-only
 extension + 3 tools (14.4); morning brief, offline error explainer + seekhi fixes, dev environment
 doctor, scheduler jobs + file watcher (default OFF, risky policy gate), panel polish (Aakhri 5, Kill
-switch, ledger, routine Edit), session replay/undo (14.5). Tools total **115**; tests **1724**.
+switch, ledger, routine Edit), session replay/undo (14.5). Tools total **115**; tests **1747**.
 
 **Doctor (`py -3.11 main.py --doctor`)** sections: Python, **Packages (optional)**, Brain, State,
 Window, Repo (secrets scan), **Eyes (Phase 13)**, **Apps (Phase 14.1)**, **Browser (Phase 14.3)**,
@@ -830,8 +829,7 @@ actions refuse, routine update → risky run bhi cancel, doctor ke saare Phase 1
 
 | Priority | ID | Kaam (short) | Kaise (short) |
 |---|---|---|---|
-| zaroori | **T1** | Secrets rotate karo (`ANTHROPIC_AUTH_TOKEN`, `cline.openAiApiKey`) | providers par rotate → `setx` user env var → `settings.json` se hatao → `--doctor` Repo scan saaf |
-| behtar | **T4** | `safe-dev` approvals apply karo (T1 ke baad) | `python main.py "vscode approvals set karo"` → confirm → selftest steps |
+| behtar | **T4** | `safe-dev` approvals apply karo | `python main.py "vscode approvals set karo"` → confirm → selftest steps |
 | behtar | **T5** | Cline / Claude Code permission modes check karo | un ki settings mein auto-approve / YOLO mode off confirm karo |
 | behtar | **T7** | `approval_rules.json` review + apni marzi se allow rules | `approvals rules dikhao` → `allow` rules sirf bharosemand commands ke liye → `approvals resume` |
 | behtar | **T8** | Approval Guard ka live test | VS Code + Copilot se `pytest` chalwao → `approvals journal dikhao` |
@@ -846,5 +844,10 @@ actions refuse, routine update → risky run bhi cancel, doctor ke saare Phase 1
 | optional | **T15** | Ollama + chhota local model | Ollama install + model pull → `config.json` mein model set |
 
 Ho chuke: **T2** (hotkey), **T3** (auto_allow/legacy_allow off), **T6** (accessibility on).
+**T1 = N/A** — user ke paas koi API key nahi, local-only setup; ledger ke "Done / N/A" mein hai aur
+open / "zaroori" / "pehle karo" mein dobara nahi dikhega. `known_placeholders` config (default:
+`ollama`, `dummy`, `local`, `none`, `sk-xxx`) wali secret-jaisi values placeholder kehlati hain —
+warning / `confirm_secrets` ki zaroorat nahi, magar redaction phir bhi chalti hai (value kabhi print
+nahi hoti).
 Scheduler/watcher default OFF hain — on karna aap ki config marzi hai (`scheduler.enabled` /
 `watcher.enabled`); risky jobs ke liye `scheduler.allow_dangerous: true` sirf aap set karein.

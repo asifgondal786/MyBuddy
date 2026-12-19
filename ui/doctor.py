@@ -529,6 +529,11 @@ def doctor() -> int:
         else:
             _line(True, "git hygiene", f"{rep.tracked} tracked files — ignore list theek")
         _line(not rep.warnings, "secrets scan", "saaf" if not rep.warnings else rep.warnings[0])
+        from core.redact import known_placeholders
+
+        ph = sorted(known_placeholders())
+        detail = (f"{len(ph)} known (warning nahi): " + ", ".join(ph[:8]) + (" …" if len(ph) > 8 else "")) if ph else "koi nahi"
+        _line(True, "placeholders", detail)
     except Exception as e:  # git na ho to bhi doctor na mare
         _line(None, "repo check", f"{type(e).__name__}: {e}")
 

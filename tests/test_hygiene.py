@@ -76,6 +76,21 @@ class TestSecretContent(unittest.TestCase):
                 warns = C.secret_content_warnings(["tests/test_x.py"], root)
         self.assertEqual(warns, [])
 
+    def test_placeholder_par_warning_nahi(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "notes.txt").write_text("api_key=ollama\n", encoding="utf-8")
+            warns = C.secret_content_warnings(["notes.txt"], root)
+        self.assertEqual(warns, [])
+
+    def test_asli_secret_par_warning(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "notes.txt").write_text("api_key=REALVALUE123\n", encoding="utf-8")
+            warns = C.secret_content_warnings(["notes.txt"], root)
+        self.assertEqual(len(warns), 1)
+        self.assertIn("kv", warns[0])
+
     def test_binary_aur_badi_file_skip(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

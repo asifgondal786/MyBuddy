@@ -8,30 +8,15 @@ Priority: `zaroori` > `behtar` > `optional`. Jo ho jaye use "Done" mein bhej diy
 (open items, priority order mein).
 
 Phase 13 (13.0–13.7) aur Phase 14 (14.0–14.6) ka autonomous kaam agent karta hai; neeche **sirf wo kaam**
-hain jo aap hi kar sakte ho. Ledger aakhri baar Phase 14.6 (final handover) par update hua.
+hain jo aap hi kar sakte ho. Ledger aakhri baar T1 N/A addendum par update hua.
+
+**Note:** **T1 = N/A** — user ke paas koi API key nahi, local-only setup. T1 "Done / N/A" mein hai aur
+open items / "zaroori" / "pehle karo" mein dobara nahi dikhega.
 
 ## Open items
 
-### T1 — Secrets rotate karo (zaroori)
-- **Kaam:** `ANTHROPIC_AUTH_TOKEN` aur `cline.openAiApiKey` ko un ke providers par rotate karo; nayi values
-  Windows **user environment variables** mein rakho (ya extension ki apni secret storage mein), aur
-  `settings.json` se hatao.
-- **Kyun zaroori:** abhi dono values `settings.json` mein plaintext hain (aur Settings Sync on ho to cloud
-  mein bhi ja sakti hain). Rotate kiye bagair sirf file se hataana kaafi nahi.
-- **Kaise:**
-  1. Providers ke dashboards se purane tokens revoke karke naye banao.
-  2. Windows: `setx ANTHROPIC_AUTH_TOKEN "<nayi value>"` (naya terminal kholo), phir VS Code settings mein
-     `cline.openAiApiKey` ki line hatao.
-  3. VS Code mein Settings Sync check karo (Settings > Turn on Settings Sync / accounts menu) — agar on hai
-     to `settings.json` cloud par jati hai.
-  4. `python main.py "vscode ki approvals dikhao"` chalao — secrets ki jagah "koi secret-jaisa pattern nahi mila" aana chahiye.
-- **Verify:** `python main.py --doctor` ka **Repo / secrets scan** saaf, aur `vscode_settings_show` mein
-  `Secrets: koi secret-jaisa pattern nahi mila`.
-- **Blocks:** `safe-dev` apply bina `confirm_secrets` (T4); 13.5 bridge ka api mode (agar kabhi on karo).
-- **Status:** open
-
 ### T4 — `safe-dev` approvals apply karo (behtar)
-- **Kaam:** T1 ke baad `vscode approvals set karo` bolo (confirm karo), phir selftest steps follow karo.
+- **Kaam:** `vscode approvals set karo` bolo (confirm karo), phir selftest steps follow karo.
 - **Kyun zaroori:** VS Code khud tests/read-only git commands par prompt na poochhe — prompts kam, clicks zero.
 - **Kaise:**
   1. `python main.py "vscode approvals set karo"` → confirm → `vscode_approvals_selftest` ke steps follow karo.
@@ -220,7 +205,15 @@ hain jo aap hi kar sakte ho. Ledger aakhri baar Phase 14.6 (final handover) par 
 - **Blocks:** 14.1 ka live app control (bina profile ke Buddy poochta hai "kaunsi app?").
 - **Status:** open (14.1: `memory/apps.json` mein 125 profiles save ho gaye — 19 sensitive auto-mark; aap review karo aur apni sensitive apps mark karo)
 
-## Done
+## Done / N/A
+
+### T1 — Secrets rotate karo — **N/A**
+- **Status:** N/A — user ke paas koi API key nahi, local-only setup (sab local/free; koi cloud API key use nahi hoti).
+- **Kya hua:** 2026-12-19 ko user ne confirm kiya ke T1 laagu nahi — open items se hata kar "Done / N/A" mein
+  daal diya gaya. Ab yeh na open hai, na "zaroori", na "pehle karo".
+- **Placeholder note:** config `known_placeholders` (default: `ollama`, `dummy`, `local`, `none`, `sk-xxx`)
+  wali secret-jaisi values "placeholder" kehlati hain — un par warning / `confirm_secrets` nahi chahiye.
+  Redaction phir bhi chalti hai (value kabhi print nahi hoti).
 
 ### T2 — Hotkey conflict — **DONE**
 - **Kya hua:** 14.0 mein `--hotkey-check ctrl+alt+j` → free; `config.json` mein `"hotkey": "ctrl+alt+j"`
